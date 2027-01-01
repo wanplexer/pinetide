@@ -1,0 +1,11 @@
+name: Story
+description: Something a person wants to be able to do
+labels: [story]
+body:
+  - type: textarea
+    id: story
+    attributes: { label: The story, value: "**As** …, **I want** …, **so** …" }
+    validations: { required: true }
+  - type: textarea
+    id: done
+    attributes: { label: Done when, placeholder: "- What has to be true before this is finished" }

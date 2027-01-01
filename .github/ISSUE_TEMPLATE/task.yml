@@ -1,0 +1,11 @@
+name: Task
+description: One piece of work, small enough for one pull request
+labels: [task]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What needs doing }
+    validations: { required: true }
+  - type: input
+    id: story
+    attributes: { label: Part of which story, placeholder: "#3" }

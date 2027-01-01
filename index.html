@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pine &amp; Tide — Maine River-to-Ocean Kayak Expedition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --glass-bg: rgba(15, 31, 29, 0.82);
+      --glass-border: rgba(238, 211, 160, 0.30);
+      --amber: #e8aa4f;
+      --cream: #f8f1e4;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #142f33;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--cream); user-select: none;
+    }
+    .font-display { font-family: 'Fraunces', Georgia, serif; }
+    #game-canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    #game-canvas:active { cursor: grabbing; }
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+    }
+    .parchment {
+      background: rgba(248, 241, 228, 0.97);
+      color: #1c2c24;
+      border: 2px solid rgba(115, 74, 38, 0.36);
+      box-shadow: 0 22px 58px rgba(8, 18, 16, 0.54);
+    }
+    .hud-btn {
+      background: rgba(15, 31, 29, 0.84);
+      border: 1px solid rgba(238, 211, 160, 0.30);
+      color: #f8f1e4;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      cursor: pointer;
+    }
+    .hud-btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(232, 170, 79, 0.85);
+      background: rgba(24, 49, 44, 0.96);
+    }
+    .cta-btn {
+      background: linear-gradient(180deg, #d87b3e 0%, #9e4b1e 100%);
+      border: 1px solid #f7c384;
+      color: #fff9ef;
+      box-shadow: 0 10px 26px rgba(158, 75, 30, 0.45), inset 0 1px 0 rgba(255, 235, 205, 0.4);
+      transition: transform 0.16s ease, filter 0.16s ease;
+      cursor: pointer;
+    }
+    .cta-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    .cta-btn:active { transform: translateY(1px); }
+    .char-card {
+      background: rgba(16, 33, 30, 0.78);
+      border: 1.5px solid rgba(238, 211, 160, 0.24);
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+    .char-card:hover { border-color: rgba(232, 170, 79, 0.65); background: rgba(24, 49, 44, 0.92); }
+    .char-card.selected {
+      border-color: #e8aa4f;
+      background: rgba(34, 62, 52, 0.95);
+      box-shadow: 0 0 0 2px rgba(232, 170, 79, 0.32), 0 10px 24px rgba(0, 0, 0, 0.36);
+    }
+    .kbd {
+      display: inline-block; padding: 1px 6px; border-radius: 5px;
+      background: rgba(248, 241, 228, 0.16);
+      border: 1px solid rgba(248, 241, 228, 0.36);
+      font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: #f8e5bf;
+    }
+    @keyframes pulsePrompt {
+      0%, 100% { transform: translate(-50%, 0) scale(1); box-shadow: 0 10px 28px rgba(232, 170, 79, 0.35); }
+      50% { transform: translate(-50%, -2px) scale(1.05); box-shadow: 0 14px 36px rgba(232, 170, 79, 0.68); }
+    }
+    .prompt-pulse { animation: pulsePrompt 1.3s ease-in-out infinite; }
+    @keyframes toastAnim {
+      0% { opacity: 0; transform: translate(-50%, 10px); }
+      10% { opacity: 1; transform: translate(-50%, 0); }
+      88% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -8px); }
+    }
+    .toast-pop { animation: toastAnim 3.6s ease forwards; }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Toast Area -->
+  <div id="toast-area" class="fixed top-20 left-1/2 z-50 pointer-events-none flex flex-col items-center gap-1.5"></div>
+
+  <!-- Big Center-Screen Banner for Signs, Chest Loot & Important Notices -->
+  <div id="notice-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none hidden">
+    <div class="parchment pointer-events-auto rounded-3xl px-7 py-5 max-w-md w-full text-center shadow-2xl border-2 border-[#e8aa4f]/70 transform transition-all duration-200">
+      <div id="notice-icon" class="text-4xl mb-1.5">🪧</div>
+      <div id="notice-title" class="font-display text-2xl font-bold text-[#192b22] mb-1">Trailhead Sign</div>
+      <p id="notice-body" class="text-sm text-[#3d443d] leading-relaxed mb-4"></p>
+      <button id="close-notice" class="cta-btn rounded-xl px-6 py-2 text-xs font-bold uppercase tracking-wider">Got It</button>
+    </div>
+  </div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud" class="fixed inset-0 z-20 pointer-events-none hidden">
+    <!-- Top Left: Mode, Distance, Biome, Kayak Tier & Survival Bars -->
+    <div class="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-col gap-2 max-w-[70vw]">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <div class="glass-panel rounded-xl px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#8ef0d4] flex items-center gap-1.5">
+          <span id="mode-icon">🛶</span><span id="mode-text">KAYAKING</span>
+        </div>
+        <div class="glass-panel rounded-xl px-2.5 py-1 flex items-center gap-1.5 text-xs">
+          <span class="text-[#cbbca1] text-[10px] uppercase tracking-wider font-bold">Dist</span>
+          <span id="odometer" class="font-display font-bold text-[#e8aa4f]">0 m</span>
+        </div>
+        <div class="glass-panel rounded-xl px-2.5 py-1 text-xs flex items-center gap-1.5">
+          <span id="biome-icon">🏔️</span>
+          <span id="biome-name" class="font-display tracking-wide text-[#faf3e5]">High Mountain River</span>
+        </div>
+        <div class="glass-panel rounded-xl px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#f7c384] flex items-center gap-1">
+          <span>⚓</span><span id="kayak-tier-name">Cedar Classic</span>
+        </div>
+      </div>
+
+      <!-- Compact Survival & Kayak Bars -->
+      <div class="glass-panel rounded-2xl px-3 py-2 grid grid-cols-2 gap-x-3 gap-y-1.5 min-w-[260px] max-w-[330px]">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] font-bold uppercase text-[#8ef0d4] w-[36px]">Stam</span>
+          <div class="flex-1 h-2 rounded-full bg-white/15 overflow-hidden">
+            <div id="bar-stamina" class="h-full rounded-full bg-gradient-to-r from-[#e07e3a] via-[#f0be59] to-[#5ec497] transition-all duration-100" style="width:100%;"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] font-bold uppercase text-[#f5b076] w-[36px]">Hull</span>
+          <div class="flex-1 h-2 rounded-full bg-white/15 overflow-hidden">
+            <div id="bar-hull" class="h-full rounded-full bg-gradient-to-r from-[#c93e2e] via-[#e38b39] to-[#e8c35f] transition-all duration-150" style="width:100%;"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] font-bold uppercase text-[#f59f5c] w-[36px]">Food</span>
+          <div class="flex-1 h-2 rounded-full bg-white/15 overflow-hidden">
+            <div id="bar-hunger" class="h-full rounded-full bg-gradient-to-r from-[#c95d2e] to-[#f0a44d] transition-all duration-150" style="width:100%;"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] font-bold uppercase text-[#7fd0f5] w-[36px]">Water</span>
+          <div class="flex-1 h-2 rounded-full bg-white/15 overflow-hidden">
+            <div id="bar-thirst" class="h-full rounded-full bg-gradient-to-r from-[#2c7eb8] to-[#7ad7f5] transition-all duration-150" style="width:100%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="buff-pill" class="glass-panel rounded-xl px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#ffe299] w-fit hidden"></div>
+    </div>
+
+    <!-- Top Right: Utility Buttons -->
+    <div class="absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-wrap justify-end gap-1.5 pointer-events-auto max-w-[44vw]">
+      <button id="btn-bag" class="hud-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold flex items-center gap-1.5" title="Backpack (B/I)">
+        <span>🎒</span><span class="hidden sm:inline">Pack</span><span id="bag-count" class="text-[#e8aa4f] font-bold">0</span><span class="kbd">B</span>
+      </button>
+      <button id="btn-journal" class="hud-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold flex items-center gap-1.5" title="Field Journal (J)">
+        <span>📓</span><span class="hidden sm:inline">Journal</span><span class="kbd">J</span>
+      </button>
+      <button id="btn-lantern" class="hud-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold flex items-center gap-1.5" title="Personal Lantern (L)">
+        <span id="lantern-icon">🔦</span><span class="kbd">L</span>
+      </button>
+      <button id="btn-time" class="hud-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold flex items-center gap-1.5" title="Time of Day (T)">
+        <span id="time-icon">🌅</span><span class="kbd">T</span>
+      </button>
+      <button id="btn-cam" class="hud-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold flex items-center gap-1.5" title="Camera Mode (C)">
+        <span>📷</span><span id="cam-label" class="hidden sm:inline">Follow</span><span class="kbd">C</span>
+      </button>
+      <button id="btn-audio" class="hud-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold flex items-center gap-1.5" title="Music & Audio (M)">
+        <span id="audio-icon">🔊</span><span class="kbd">M</span>
+      </button>
+    </div>
+
+    <!-- Bottom Left: Keybind Legend -->
+    <div class="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 glass-panel rounded-xl px-3.5 py-2.5 text-[11px] text-[#e2d8c5] space-y-1 hidden sm:block">
+      <div class="text-[10px] font-bold uppercase tracking-widest text-[#e8aa4f]">Controls</div>
+      <div><span class="kbd">WASD</span> Move/Turn &nbsp; <span class="kbd">Shift</span> Sprint &nbsp; <span class="kbd">B</span>/<span class="kbd">I</span> Pack</div>
+      <div><span class="kbd">R</span> Dock/Board &nbsp; <span class="kbd">E</span> Interact &nbsp; <span class="kbd">F</span>/<span class="kbd">Space</span> Fish</div>
+      <div><span class="kbd">L</span> Lantern &nbsp; <span class="kbd">T</span> Time &nbsp; <span class="kbd">C</span> Cam &nbsp; <span class="kbd">J</span> Journal &nbsp; <span class="kbd">M</span> Music</div>
+    </div>
+
+    <!-- Mobile Touch Pad -->
+    <div class="absolute bottom-4 right-4 flex flex-col items-center gap-1.5 pointer-events-auto sm:hidden">
+      <div class="flex gap-1.5 mb-1">
+        <button id="touch-r" class="hud-btn px-2.5 py-1.5 rounded-xl text-[10px] font-bold">R Dock</button>
+        <button id="touch-e" class="hud-btn px-2.5 py-1.5 rounded-xl text-[10px] font-bold">E Use</button>
+        <button id="touch-f" class="hud-btn px-2.5 py-1.5 rounded-xl text-[10px] font-bold">F Fish</button>
+      </div>
+      <button id="touch-up" class="hud-btn w-12 h-12 rounded-2xl text-lg font-bold flex items-center justify-center">▲</button>
+      <div class="flex gap-1.5">
+        <button id="touch-left" class="hud-btn w-12 h-12 rounded-2xl text-lg font-bold flex items-center justify-center">◀</button>
+        <button id="touch-down" class="hud-btn w-12 h-12 rounded-2xl text-lg font-bold flex items-center justify-center">▼</button>
+        <button id="touch-right" class="hud-btn w-12 h-12 rounded-2xl text-lg font-bold flex items-center justify-center">▶</button>
+      </div>
+    </div>
+
+    <!-- Contextual Unmissable Prompts (R = Dock/Board, E = Interact) -->
+    <div class="absolute bottom-14 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2">
+      <div id="prompt-e" class="glass-panel border-[#8ef0d4]/70 rounded-full px-5 py-2 text-xs sm:text-sm font-bold text-[#fff7e8] flex items-center gap-2.5 hidden">
+        <span class="kbd text-[#0e2a26] bg-[#8ef0d4] border-[#8ef0d4]">R</span>
+        <span id="prompt-e-text">Moor at Dock</span>
+      </div>
+      <div id="prompt-r" class="glass-panel border-[#ffd582] bg-[#2a1f10]/90 rounded-full px-6 py-2.5 text-sm font-bold text-[#fff7e8] flex items-center gap-2.5 prompt-pulse fixed bottom-24 left-1/2 hidden">
+        <span class="kbd text-[#1f1609] bg-[#ffd582] border-[#ffd582] text-xs px-2">E</span>
+        <span id="prompt-r-text">Interact</span>
+      </div>
+    </div>
+
+    <!-- Fishing Status -->
+    <div id="fishing-hud" class="absolute bottom-32 left-1/2 -translate-x-1/2 glass-panel rounded-2xl px-5 py-3 min-w-[270px] text-center hidden">
+      <div id="fishing-status" class="text-xs font-semibold text-[#f8e7c5] mb-1.5">Waiting for a bite...</div>
+      <div id="reel-wrap" class="w-full h-3 rounded-full bg-white/15 overflow-hidden hidden">
+        <div id="reel-bar" class="h-full bg-gradient-to-r from-[#e07e3a] via-[#f0c059] to-[#5ec497] transition-all duration-75" style="width:30%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title & Character Select Overlay -->
+  <div id="title-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-t from-[#091d20]/75 via-[#0e2a2e]/28 to-transparent">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-2xl w-full">
+      <div class="text-center mb-5">
+        <div class="inline-flex items-center gap-2 rounded-full border border-[#e8aa4f]/40 bg-[#143330]/85 px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#e8aa4f] mb-2.5">
+          <span>🏔️</span> Soft Maine Wilderness • River to Atlantic
+        </div>
+        <h1 class="font-display text-4xl sm:text-5xl font-bold text-[#fff8ec] tracking-tight">Pine &amp; Tide</h1>
+        <p class="text-xs sm:text-sm text-[#d9ceba] mt-2 max-w-lg mx-auto leading-relaxed">
+          Drift along meandering Maine rivers through rolling pine hills, moor at cedar docks connected to cozy shore camps, pack supplies, unlock bigger kayaks &amp; wild upgrades, fish quiet eddies, and reach the Atlantic coast.
+        </p>
+      </div>
+      <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#cbbca1] mb-2.5 text-center">Choose Your Explorer</div>
+      <div id="char-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6"></div>
+      <div class="flex justify-center">
+        <button id="start-btn" class="cta-btn rounded-2xl px-12 py-3.5 text-sm sm:text-base font-bold tracking-wide w-full sm:w-auto">
+          Launch Expedition
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backpack / Inventory Modal (B or I) -->
+  <div id="bag-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm hidden">
+    <div class="parchment rounded-3xl p-6 max-w-xl w-full max-h-[82vh] overflow-y-auto">
+      <div class="flex items-start justify-between border-b border-[#6e4a2a]/25 pb-3 mb-4">
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#8c5228]">Canvas Pack</div>
+          <h2 class="font-display text-2xl font-bold text-[#192b22]">Backpack &amp; Supplies</h2>
+          <p class="text-xs text-[#544636] mt-0.5">Click any item to use it immediately.</p>
+        </div>
+        <button id="close-bag" class="rounded-xl px-3 py-1.5 text-xs font-bold bg-[#192b22]/10 hover:bg-[#192b22]/20 cursor-pointer">Close <span class="opacity-60">B</span></button>
+      </div>
+      <div id="bag-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Field Journal Modal (J) -->
+  <div id="journal-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm hidden">
+    <div class="parchment rounded-3xl p-6 max-w-xl w-full max-h-[82vh] overflow-y-auto">
+      <div class="flex items-start justify-between border-b border-[#6e4a2a]/25 pb-3 mb-4">
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#8c5228]">Explorer's Logbook</div>
+          <h2 id="journal-title" class="font-display text-2xl font-bold text-[#192b22]">Field Journal</h2>
+          <p id="journal-stats" class="text-xs text-[#544636] mt-0.5">Distance: 0 m</p>
+        </div>
+        <button id="close-journal" class="rounded-xl px-3 py-1.5 text-xs font-bold bg-[#192b22]/10 hover:bg-[#192b22]/20 cursor-pointer">Close <span class="opacity-60">J</span></button>
+      </div>
+      <div class="mb-4">
+        <h3 class="text-[11px] font-bold uppercase tracking-wider text-[#6e4a2a] mb-2">Kayak Hull Tier</h3>
+        <div id="journal-tiers" class="grid grid-cols-2 gap-2 text-xs"></div>
+      </div>
+      <div class="mb-4">
+        <h3 class="text-[11px] font-bold uppercase tracking-wider text-[#6e4a2a] mb-2">3D Kayak Upgrades Installed</h3>
+        <div id="journal-upgrades" class="grid grid-cols-2 gap-2 text-xs"></div>
+      </div>
+      <div class="mb-4">
+        <h3 class="text-[11px] font-bold uppercase tracking-wider text-[#6e4a2a] mb-2">Camps &amp; Landings Visited</h3>
+        <div id="journal-landmarks" class="space-y-1.5 text-xs"></div>
+      </div>
+      <div>
+        <h3 class="text-[11px] font-bold uppercase tracking-wider text-[#6e4a2a] mb-2">Fishing Log</h3>
+        <div id="journal-fish" class="space-y-1.5 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Catch Card Modal -->
+  <div id="catch-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm hidden">
+    <div class="parchment rounded-3xl p-6 max-w-sm w-full text-center">
+      <div id="catch-icon" class="text-5xl mb-2">🐟</div>
+      <div id="catch-rarity" class="inline-block rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-widest bg-[#1e4031]/10 text-[#1e4031] mb-2">Common</div>
+      <h3 id="catch-name" class="font-display text-2xl font-bold text-[#192b22]">Brook Trout</h3>
+      <p id="catch-weight" class="text-base font-bold text-[#9c4c20] mt-1">2.4 lbs</p>
+      <p id="catch-desc" class="text-xs text-[#434a44] mt-2 leading-relaxed mb-5"></p>
+      <button id="close-catch" class="cta-btn rounded-xl px-6 py-2.5 text-xs font-bold uppercase tracking-wider">Keep in Log</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =====================================================================
+      // 1. CONSTANTS, CHARACTERS, ITEMS, KAYAK TIERS, UPGRADES & BIOMES
+      // =====================================================================
+      const CHUNK_LEN = 64;
+      const DOCK_Y = 0.52;
+      const CAMP_Y = 0.92;
+
+      const ITEM_DEFS = {
+        trailmix: { id: 'trailmix', name: 'Trail Mix', icon: '🥜', desc: '+30 Food, +15 Stamina', hunger: 30, thirst: 0, stamina: 15, hull: 0 },
+        muffin: { id: 'muffin', name: 'Blueberry Muffin', icon: '🧁', desc: '+40 Food, +25 Stamina', hunger: 40, thirst: 0, stamina: 25, hull: 0 },
+        stew: { id: 'stew', name: 'Campfire Stew', icon: '🍲', desc: '+55 Food, +15 Water, +30 Stam', hunger: 55, thirst: 15, stamina: 30, hull: 0 },
+        water: { id: 'water', name: 'Spring Water Bottle', icon: '💧', desc: '+45 Water, +15 Stamina', hunger: 0, thirst: 45, stamina: 15, hull: 0 },
+        coffee: { id: 'coffee', name: 'Thermos of Coffee', icon: '☕', desc: '+30 Water, +Stam Regen Buff', hunger: 0, thirst: 30, stamina: 35, hull: 0, buff: 'regen' },
+        beer: { id: 'beer', name: 'Maine Craft Beer', icon: '🍺', desc: '+35 Water, +40 Cozy Stam Boost', hunger: 10, thirst: 35, stamina: 40, hull: 0, buff: 'cozy' },
+        maple: { id: 'maple', name: 'Maple Syrup Flask', icon: '🍁', desc: '+Sprint Speed & Stamina Buff', hunger: 18, thirst: 10, stamina: 50, hull: 0, buff: 'sprint' },
+        patch: { id: 'patch', name: 'Pine Tar & Cedar Patch Kit', icon: '🛠️', desc: 'Repairs Kayak Hull +45%', hunger: 0, thirst: 0, stamina: 0, hull: 45 }
+      };
+
+      const KAYAK_TIERS = [
+        { id: 0, name: 'Cedar Classic', scaleX: 1.0, scaleZ: 1.0, speedMult: 1.0, maxHull: 100 },
+        { id: 1, name: 'Twin-Hull Touring Catamaran', scaleX: 1.24, scaleZ: 1.12, speedMult: 1.14, maxHull: 130 },
+        { id: 2, name: 'Outrigger Sea Expedition', scaleX: 1.4, scaleZ: 1.22, speedMult: 1.28, maxHull: 160 },
+        { id: 3, name: 'Maine Lobster-Skiff Kayak', scaleX: 1.62, scaleZ: 1.35, speedMult: 1.42, maxHull: 200 }
+      ];
+
+      const UPGRADE_LIST = [
+        { id: 'lantern', name: 'Brass Bow Lantern', icon: '🏮' },
+        { id: 'pontoons', name: 'Dual Outrigger Pontoons', icon: '🛟' },
+        { id: 'hydrofins', name: 'Carbon Hydro-Fins', icon: '🦈' },
+        { id: 'thrusters', name: 'Twin Turbo Paddle Thrusters', icon: '🚀' },
+        { id: 'canopy', name: 'Solar Canopy Awning', icon: '⛱️' },
+        { id: 'rack', name: 'Gaff Hook & Fishing Rack', icon: '🎣' },
+        { id: 'foghorn', name: 'Brass Fog Horn', icon: '📯' },
+        { id: 'trapdeck', name: 'Lobster Trap Cargo Deck', icon: '🦞' }
+      ];
+
+      const CHARACTERS = [
+        {
+          id: 'noah', name: 'Noah', role: 'The Forester',
+          bio: 'Steady river endurance. Recovers stamina faster while drifting or resting by fires.',
+          perk: 'Faster Stamina Regen • Red Kayak',
+          coatColor: 0x3b593c, pantsColor: 0x3b3329, hatColor: 0x6b4728, hatType: 'ranger', kayakColor: 0xb83c2a,
+          paddleMult: 1.05, stamRegenMult: 1.35, biteMult: 1.0
+        },
+        {
+          id: 'clara', name: 'Clara', role: 'The Naturalist',
+          bio: 'Graceful paddle strokes glide effortlessly down meandering gorges and wide lakes.',
+          perk: 'Faster Paddling • Amber Kayak',
+          coatColor: 0x2f7d7a, pantsColor: 0x2d3f4a, hatColor: 0xc94a38, hatType: 'beanie', kayakColor: 0xd9922b,
+          paddleMult: 1.18, stamRegenMult: 1.05, biteMult: 1.05
+        },
+        {
+          id: 'sam', name: 'Sam', role: 'The Angler',
+          bio: 'Reads every eddy and current seam—trout and salmon bite much faster on his line.',
+          perk: 'Faster Fishing Bites • Pine Kayak',
+          coatColor: 0xb39a6e, pantsColor: 0x3d3b32, hatColor: 0xe3d2b0, hatType: 'widebrim', kayakColor: 0x2b6b43,
+          paddleMult: 1.04, stamRegenMult: 1.05, biteMult: 1.48
+        }
+      ];
+
+      const TIME_MODES = [
+        { id: 'golden', icon: '🌅', skyTop: 0x356e8c, skyMid: 0xd99d6e, skyBot: 0xf2cfa5, fog: 0xe8c49e, fogD: 0.0024, sun: 0xffd594, sunI: 1.45, hemiS: 0xffe5c6, hemiG: 0x315443, hemiI: 0.92, water: 0x176f75 },
+        { id: 'morning', icon: '🌤️', skyTop: 0x3785b5, skyMid: 0x87c5d4, skyBot: 0xe4f1f0, fog: 0xd6eae9, fogD: 0.0022, sun: 0xfff7e6, sunI: 1.5, hemiS: 0xdcf4ff, hemiG: 0x365c4b, hemiI: 0.96, water: 0x167c84 },
+        { id: 'twilight', icon: '🌙', skyTop: 0x12223a, skyMid: 0x374468, skyBot: 0x624d61, fog: 0x2d3a54, fogD: 0.0031, sun: 0x9fb8e8, sunI: 0.65, hemiS: 0x516e9c, hemiG: 0x182824, hemiI: 0.62, water: 0x0e3442 }
+      ];
+
+      const FISH_SPECIES = [
+        { name: 'Brook Trout', min: 0.8, max: 3.6, rarity: 'Common', icon: '🐟', desc: 'Speckled cold-water gem native to high Maine mountain streams.' },
+        { name: 'Atlantic Salmon', min: 4.5, max: 11.8, rarity: 'Rare', icon: '🐟', desc: 'Silver coastal leaper surging from ocean tides into river gorges.' },
+        { name: 'Smallmouth Bass', min: 1.4, max: 5.1, rarity: 'Common', icon: '🐠', desc: 'Scrappy bronze fighter darting around smooth river cobbles.' },
+        { name: 'Golden Lake Trout', min: 6.2, max: 16.0, rarity: 'Legendary', icon: '✨', desc: 'Shimmering amber beauty from quiet emerald mountain lakes.' },
+        { name: 'Striped Bass', min: 5.8, max: 15.2, rarity: 'Rare', icon: '🐟', desc: 'Strong bay predator patrolling rocky Atlantic headlands.' },
+        { name: 'Rainbow Smelt', min: 0.4, max: 1.2, rarity: 'Common', icon: '🐟', desc: 'Silvery schooling fish darting beneath weathered cedar piers.' },
+        { name: 'Landlocked Salmon', min: 3.8, max: 9.4, rarity: 'Rare', icon: '🐟', desc: 'Prized Maine lake acrobat known for bright leaping fights.' },
+        { name: 'Old Maine Boot', min: 1.8, max: 2.9, rarity: 'Curiosity', icon: '🥾', desc: 'A well-traveled flannel-lined rubber boot. Classic river trophy.' }
+      ];
+
+      // =====================================================================
+      // 2. SMOOTH, ORGANIC MEANDERING RIVER & HEIGHTFIELD MATH
+      // =====================================================================
+      function smoothstep(a, b, x) {
+        const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+      }
+      function hash1(n) {
+        const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+        return x - Math.floor(x);
+      }
+      function getDist(z) { return Math.max(0, -z); }
+
+      function getBiomeAt(dist) {
+        if (dist < 460) return { id: 'mountain', name: 'High Mountain River', icon: '🏔️', current: 2.15 };
+        if (dist < 980) return { id: 'gorge', name: 'Pine River Gorge', icon: '🌲', current: 1.45 };
+        if (dist < 1620) return { id: 'lake', name: 'Mountain Lake', icon: '🏞️', current: 0.58 };
+        return { id: 'ocean', name: 'Atlantic Ocean Coast', icon: '🌊', current: 0.38 };
+      }
+
+      function getRiverCenterX(z) {
+        const d = getDist(z);
+        const startBlend = smoothstep(0, 75, d);
+        const openFade = 1.0 - smoothstep(1480, 1800, d) * 0.5;
+        return (Math.sin(d * 0.0068) * 26 + Math.sin(d * 0.0145 + 0.9) * 11 + Math.cos(d * 0.0032) * 10) * openFade * startBlend;
+      }
+
+      function getRiverHalfWidth(z) {
+        const d = getDist(z);
+        const wave = Math.sin(d * 0.019) * 2.2 + Math.cos(d * 0.031) * 1.1;
+        if (d < 460) return 14.5 + smoothstep(320, 460, d) * 5.5 + wave * 0.6;
+        if (d < 980) return 20 + smoothstep(460, 980, d) * 14 + wave;
+        if (d < 1620) return 34 + smoothstep(980, 1260, d) * 48 + wave * 1.4;
+        return 210;
+      }
+
+      const campZones = [];
+
+      function getTerrainHeight(x, z) {
+        const d = getDist(z);
+        const cx = getRiverCenterX(z);
+        const hw = getRiverHalfWidth(z);
+        const bankDist = Math.abs(x - cx) - hw;
+        if (d > 1700 && bankDist < 0) return -3.2;
+
+        const beach = smoothstep(-2.8, 8.5, bankDist);
+        const softHills = Math.sin(x * 0.042 + z * 0.031) * 2.4 +
+                          Math.cos(x * 0.073 - z * 0.052) * 1.5 +
+                          Math.sin((x + z) * 0.019) * 3.1;
+        const peakMult = d < 460 ? 1.35 : (d < 980 ? 0.95 : (d < 1620 ? 0.68 : 0.4));
+        const hillRise = Math.pow(Math.max(0, bankDist) * 0.058, 1.38) * 10.5 * peakMult;
+        let h = -1.6 + beach * (2.6 + Math.max(0, softHills + 2.2) + hillRise);
+
+        for (const cz of campZones) {
+          const dx = Math.abs(x - cz.cx) - cz.rx;
+          const dz = Math.abs(z - cz.cz) - cz.rz;
+          const distOutside = Math.hypot(Math.max(0, dx), Math.max(0, dz));
+          if (distOutside < 10) {
+            const blend = 1.0 - smoothstep(0, 10, distOutside);
+            h = h * (1 - blend) + CAMP_Y * blend;
+          }
+        }
+        return h;
+      }
+
+      const landingsByChunk = new Map();
+
+      function getExactSurfaceY(x, z, landing) {
+        if (!landing) return getTerrainHeight(x, z);
+        const dr = landing.dockRect;
+        if (x >= dr.minX && x <= dr.maxX && z >= dr.minZ && z <= dr.maxZ) {
+          // Smooth ramp where the dock meets the shore camp pad
+          const edgeDist = landing.side === 1 ? (dr.maxX - x) : (x - dr.minX);
+          if (edgeDist < 2.2) {
+            const t = 1 - Math.max(0, edgeDist / 2.2);
+            return DOCK_Y + (CAMP_Y - DOCK_Y) * t;
+          }
+          return DOCK_Y;
+        }
+        return Math.max(CAMP_Y, getTerrainHeight(x, z)) + 0.02;
+      }
+
+      function resolveCampCollision(nx, nz, landing) {
+        if (!landing || !landing.colliders) return { x: nx, z: nz };
+        let rx = nx, rz = nz;
+        const pRad = 0.42;
+        for (const c of landing.colliders) {
+          if (c.type === 'circle') {
+            const dx = rx - c.x, dz = rz - c.z;
+            const d = Math.hypot(dx, dz);
+            const minD = c.r + pRad;
+            if (d < minD && d > 0.0001) {
+              rx = c.x + (dx / d) * minD;
+              rz = c.z + (dz / d) * minD;
+            }
+          } else {
+            const cx = Math.max(c.minX, Math.min(rx, c.maxX));
+            const cz = Math.max(c.minZ, Math.min(rz, c.maxZ));
+            const dx = rx - cx, dz = rz - cz;
+            const d = Math.hypot(dx, dz);
+            if (d < pRad) {
+              if (d > 0.0001) {
+                rx = cx + (dx / d) * pRad;
+                rz = cz + (dz / d) * pRad;
+              } else {
+                const toL = Math.abs(rx - c.minX), toR = Math.abs(c.maxX - rx);
+                const toT = Math.abs(rz - c.minZ), toB = Math.abs(c.maxZ - rz);
+                const m = Math.min(toL, toR, toT, toB);
+                if (m === toL) rx = c.minX - pRad;
+                else if (m === toR) rx = c.maxX + pRad;
+                else if (m === toT) rz = c.minZ - pRad;
+                else rz = c.maxZ + pRad;
+              }
+            }
+          }
+        }
+        return { x: rx, z: rz };
+      }
+
+      function isInsideLanding(x, z, landing) {
+        const dr = landing.dockRect;
+        const cr = landing.campRect;
+        const inDock = x >= dr.minX + 0.25 && x <= dr.maxX - 0.25 && z >= dr.minZ + 0.25 && z <= dr.maxZ - 0.25;
+        const inCamp = x >= cr.minX + 0.5 && x <= cr.maxX - 0.5 && z >= cr.minZ + 0.5 && z <= cr.maxZ - 0.5;
+        return inDock || inCamp;
+      }
+
+      // =====================================================================
+      // 3. PROCEDURAL WEB AUDIO + COZY ACOUSTIC FOLK GUITAR SOUNDTRACK
+      // =====================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null; this.muted = false; this.noiseBuf = null; this.waterGain = null;
+          this.musicTimer = null; this.chordIdx = 0; this.noteIdx = 0;
+          this.chords = [
+            [196.00, 246.94, 293.66, 392.00, 293.66, 246.94],
+            [164.81, 196.00, 246.94, 329.63, 246.94, 196.00],
+            [130.81, 196.00, 261.63, 329.63, 261.63, 196.00],
+            [146.83, 220.00, 293.66, 369.99, 293.66, 220.00]
+          ];
+        }
+        init() {
+          if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AC();
+            const sr = this.ctx.sampleRate;
+            this.noiseBuf = this.ctx.createBuffer(1, sr * 2, sr);
+            const data = this.noiseBuf.getChannelData(0);
+            let b0 = 0, b1 = 0;
+            for (let i = 0; i < data.length; i++) {
+              const w = Math.random() * 2 - 1;
+              b0 = 0.996 * b0 + w * 0.03; b1 = 0.975 * b1 + w * 0.05;
+              data[i] = (b0 + b1 + w * 0.07) * 0.36;
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuf; src.loop = true;
+            const lpf = this.ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 310;
+            this.waterGain = this.ctx.createGain();
+            this.waterGain.gain.value = this.muted ? 0 : 0.11;
+            src.connect(lpf); lpf.connect(this.waterGain); this.waterGain.connect(this.ctx.destination);
+            src.start();
+            this.startMusic();
+          } catch (e) {}
+        }
+        startMusic() {
+          if (this.musicTimer) return;
+          this.musicTimer = setInterval(() => {
+            if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+            const now = this.ctx.currentTime;
+            const freq = this.chords[this.chordIdx][this.noteIdx];
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = this.noteIdx === 0 ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            g.gain.setValueAtTime(0.0005, now);
+            g.gain.linearRampToValueAtTime(this.noteIdx === 0 ? 0.045 : 0.032, now + 0.035);
+            g.gain.exponentialRampToValueAtTime(0.0004, now + 1.45);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 1.5);
+            this.noteIdx++;
+            if (this.noteIdx >= this.chords[this.chordIdx].length) {
+              this.noteIdx = 0;
+              this.chordIdx = (this.chordIdx + 1) % this.chords.length;
+            }
+          }, 560);
+        }
+        toggleMute() {
+          this.muted = !this.muted;
+          if (this.waterGain && this.ctx) this.waterGain.gain.setTargetAtTime(this.muted ? 0 : 0.11, this.ctx.currentTime, 0.12);
+          return this.muted;
+        }
+        splash(vol = 0.09) {
+          if (this.muted || !this.ctx || !this.noiseBuf) return;
+          const now = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+          const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(520, now); bp.frequency.exponentialRampToValueAtTime(190, now + 0.2);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(vol, now + 0.025);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          src.connect(bp); bp.connect(g); g.connect(this.ctx.destination);
+          src.start(now, Math.random(), 0.28);
+        }
+        bump() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator(); const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(135, now); osc.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+          g.gain.setValueAtTime(0.24, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.2);
+        }
+        footstep() {
+          if (this.muted || !this.ctx || !this.noiseBuf) return;
+          const now = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+          const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 280;
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+          src.connect(lp); lp.connect(g); g.connect(this.ctx.destination);
+          src.start(now, Math.random(), 0.09);
+        }
+        chime(notes = [523.25, 659.25, 783.99]) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          notes.forEach((f, i) => {
+            const osc = this.ctx.createOscillator(); const g = this.ctx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(f, now + i * 0.08);
+            g.gain.setValueAtTime(0.001, now + i * 0.08);
+            g.gain.linearRampToValueAtTime(0.075, now + i * 0.08 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.48);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.52);
+          });
+        }
+        bell() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          [220, 440, 660.5].forEach((f, i) => {
+            const osc = this.ctx.createOscillator(); const g = this.ctx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(f, now);
+            g.gain.setValueAtTime(i === 0 ? 0.14 : 0.055, now);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 2.4 - i * 0.4);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 2.5);
+          });
+        }
+        tick() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator(); const g = this.ctx.createGain();
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(900 + Math.random() * 140, now);
+          g.gain.setValueAtTime(0.04, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.04);
+        }
+      }
+      const sound = new SoundEngine();
+
+      // =====================================================================
+      // 4. THREE.JS SCENE, SKY, FOG & CLIPPING PLANES (0.5 - 1400)
+      // =====================================================================
+      const canvas = document.getElementById('game-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xe8c49e);
+      scene.fog = new THREE.FogExp2(0xe8c49e, 0.0024);
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 1400);
+
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false,
+        uniforms: {
+          topColor: { value: new THREE.Color(0x356e8c) },
+          midColor: { value: new THREE.Color(0xd99d6e) },
+          botColor: { value: new THREE.Color(0xf2cfa5) }
+        },
+        vertexShader: `varying vec3 vW; void main() { vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+        fragmentShader: `uniform vec3 topColor; uniform vec3 midColor; uniform vec3 botColor; varying vec3 vW;
+          void main() { float h = normalize(vW).y; vec3 c = h > 0.14 ? mix(midColor, topColor, smoothstep(0.14,0.72,h)) : mix(botColor, midColor, smoothstep(-0.08,0.14,h)); gl_FragColor = vec4(c,1.0); }`
+      });
+      const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1180, 24, 16), skyMat);
+      scene.add(skyDome);
+
+      const hemiLight = new THREE.HemisphereLight(0xffe5c6, 0x315443, 0.92);
+      scene.add(hemiLight);
+      const sunLight = new THREE.DirectionalLight(0xffd594, 1.45);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024; sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 340;
+      const sc = 95;
+      sunLight.shadow.camera.left = -sc; sunLight.shadow.camera.right = sc;
+      sunLight.shadow.camera.top = sc; sunLight.shadow.camera.bottom = -sc;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight); scene.add(sunLight.target);
+
+      const waterGeo = new THREE.PlaneGeometry(820, 820, 64, 64);
+      waterGeo.rotateX(-Math.PI / 2);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x176f75, roughness: 0.14, metalness: 0.28, transparent: true, opacity: 0.90
+      });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.position.y = 0.0;
+      waterMesh.receiveShadow = true;
+      scene.add(waterMesh);
+      const waterBase = waterGeo.attributes.position.array.slice();
+
+      // =====================================================================
+      // 5. ASSETS, BEACONS & WILDLIFE BUILDERS
+      // =====================================================================
+      const matBark = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.94 });
+      const matBirch = new THREE.MeshStandardMaterial({ color: 0xe8e1d3, roughness: 0.88 });
+      const matPine1 = new THREE.MeshStandardMaterial({ color: 0x22543c, roughness: 0.88 });
+      const matPine2 = new THREE.MeshStandardMaterial({ color: 0x2f6e4c, roughness: 0.88 });
+      const matGoldLeaf = new THREE.MeshStandardMaterial({ color: 0xd9a13b, roughness: 0.86 });
+      const matRock = new THREE.MeshStandardMaterial({ color: 0x807e76, roughness: 0.94 });
+      const matWood = new THREE.MeshStandardMaterial({ color: 0x8f5b34, roughness: 0.88 });
+      const matDarkWood = new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: 0.92 });
+      const matBrass = new THREE.MeshStandardMaterial({ color: 0xe3b149, metalness: 0.72, roughness: 0.3 });
+
+      const beacons = [];
+
+      function createBeacon(x, y, z, colorHex = 0xffd582) {
+        const g = new THREE.Group(); g.position.set(x, y, z);
+        const diamond = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.28, 0),
+          new THREE.MeshBasicMaterial({ color: colorHex })
+        );
+        diamond.position.y = 1.9;
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.85, 1.05, 24),
+          new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.08;
+        g.add(diamond, ring);
+        beacons.push({ g, diamond, ring, phase: Math.random() * Math.PI * 2 });
+        return g;
+      }
+
+      function createPine(scale = 1) {
+        const g = new THREE.Group();
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.28 * scale, 2.4 * scale, 7), matBark);
+        t.position.y = 1.2 * scale; t.castShadow = true; g.add(t);
+        for (let i = 0; i < 4; i++) {
+          const c = new THREE.Mesh(
+            new THREE.ConeGeometry((1.85 - i * 0.36) * scale, (2.25 - i * 0.14) * scale, 8),
+            i % 2 === 0 ? matPine1 : matPine2
+          );
+          c.position.y = (2.15 + i * 1.15) * scale; c.castShadow = true; g.add(c);
+        }
+        return g;
+      }
+
+      function createBirch(scale = 1) {
+        const g = new THREE.Group();
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * scale, 0.2 * scale, 3.4 * scale, 7), matBirch);
+        t.position.y = 1.7 * scale; g.add(t);
+        const f = new THREE.Mesh(new THREE.SphereGeometry(1.55 * scale, 9, 7), matGoldLeaf);
+        f.position.y = 4.0 * scale; f.scale.y = 1.15; g.add(f);
+        return g;
+      }
+
+      function createWildflower(colorHex) {
+        const g = new THREE.Group();
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 5), matPine2);
+        stem.position.y = 0.21; g.add(stem);
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 6), new THREE.MeshStandardMaterial({ color: colorHex }));
+        p.position.y = 0.46; g.add(p);
+        return g;
+      }
+
+      function createFern() {
+        const g = new THREE.Group();
+        for (let i = 0; i < 5; i++) {
+          const f = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.85, 5), matPine2);
+          f.position.y = 0.22; f.rotation.z = 0.85; f.rotation.y = (i / 5) * Math.PI * 2;
+          g.add(f);
+        }
+        return g;
+      }
+
+      function createConnectedDock(rect, lanternX) {
+        const g = new THREE.Group();
+        const w = rect.maxX - rect.minX;
+        const l = rect.maxZ - rect.minZ;
+        const cx = (rect.minX + rect.maxX) * 0.5;
+        const cz = (rect.minZ + rect.maxZ) * 0.5;
+
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.2, l - 0.15), matDarkWood);
+        beam.position.set(cx, DOCK_Y - 0.2, cz); g.add(beam);
+
+        const count = Math.max(12, Math.floor(w / 0.65));
+        for (let i = 0; i < count; i++) {
+          const px = rect.minX + ((i + 0.5) / count) * w;
+          const plank = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, l), matWood);
+          plank.position.set(px, DOCK_Y - 0.06, cz);
+          plank.receiveShadow = true; plank.castShadow = true; g.add(plank);
+        }
+
+        const postXs = [rect.minX + 0.5, rect.minX + w * 0.35, rect.minX + w * 0.68, rect.maxX - 0.5];
+        for (const px of postXs) {
+          for (const pz of [rect.minZ + 0.35, rect.maxZ - 0.35]) {
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 2.8, 7), matDarkWood);
+            p.position.set(px, 0.2, pz); g.add(p);
+          }
+        }
+
+        // Coiled rope on dock
+        const rope = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 7, 14), new THREE.MeshStandardMaterial({ color: 0xc9ab79 }));
+        rope.rotation.x = Math.PI / 2; rope.position.set(lanternX + 0.9, DOCK_Y + 0.08, rect.minZ + 0.8); g.add(rope);
+
+        // Hanging lantern
+        const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.9, 6), matDarkWood);
+        lp.position.set(lanternX, DOCK_Y + 1.45, rect.maxZ - 0.35); g.add(lp);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd77d }));
+        bulb.position.set(lanternX, DOCK_Y + 2.55, rect.maxZ + 0.1); g.add(bulb);
+        const pl = new THREE.PointLight(0xffcb78, 1.3, 18); pl.position.copy(bulb.position); g.add(pl);
+        return g;
+      }
+
+      function createCampfire(x, y, z) {
+        const g = new THREE.Group(); g.position.set(x, y, z);
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2;
+          const st = new THREE.Mesh(new THREE.SphereGeometry(0.24, 7, 6), matRock);
+          st.scale.y = 0.7; st.position.set(Math.cos(a) * 0.85, 0.12, Math.sin(a) * 0.85); g.add(st);
+        }
+        for (let i = 0; i < 3; i++) {
+          const log = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 1.15, 6), matBark);
+          log.rotation.z = Math.PI / 2; log.rotation.y = (i / 3) * Math.PI; log.position.y = 0.14; g.add(log);
+        }
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2;
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 2.0, 6), matBark);
+          pole.position.set(Math.cos(a) * 0.52, 0.95, Math.sin(a) * 0.52);
+          pole.rotation.z = -Math.cos(a) * 0.36; pole.rotation.x = Math.sin(a) * 0.36; g.add(pole);
+        }
+        const kettle = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshStandardMaterial({ color: 0x26292b, metalness: 0.6, roughness: 0.4 }));
+        kettle.position.set(0, 1.0, 0); g.add(kettle);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.95, 7), new THREE.MeshBasicMaterial({ color: 0xffa438 }));
+        flame.position.y = 0.5; g.add(flame);
+        const pl = new THREE.PointLight(0xff9c38, 1.5, 18); pl.position.y = 1.4; g.add(pl);
+        g.add(createBeacon(0, 0, 0, 0xffaa44));
+        return { group: g, flame };
+      }
+
+      function createFox() {
+        const g = new THREE.Group();
+        const fur = new THREE.MeshStandardMaterial({ color: 0xc95a28, roughness: 0.9 });
+        const white = new THREE.MeshStandardMaterial({ color: 0xf7efe4, roughness: 0.9 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.85), fur); body.position.y = 0.42; g.add(body);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.36), fur); head.position.set(0, 0.64, -0.45); g.add(head);
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.65, 6), white); tail.rotation.x = Math.PI * 0.65; tail.position.set(0, 0.46, 0.62); g.add(tail);
+        return g;
+      }
+
+      function createLoon() {
+        const g = new THREE.Group();
+        const blk = new THREE.MeshStandardMaterial({ color: 0x1a2124 });
+        const wht = new THREE.MeshStandardMaterial({ color: 0xf5f5f5 });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), blk); body.scale.set(0.85, 0.55, 1.55); g.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), blk); head.position.set(0, 0.35, -0.42); g.add(head);
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 5, 10), wht); collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.24, -0.35); g.add(collar);
+        return g;
+      }
+
+      // =====================================================================
+      // 6. CHUNK STREAMER, WILDLIFE & CONNECTED CAMPS
+      // =====================================================================
+      const activeChunks = new Map();
+      const obstacles = [];
+      const fireFlames = [];
+      const lhBeams = [];
+      const seagulls = [];
+      const loons = [];
+      const waterRipples = [];
+      const leapingFish = [];
+
+      const gullMat = new THREE.MeshBasicMaterial({ color: 0xfbf5ea, side: THREE.DoubleSide });
+      for (let i = 0; i < 8; i++) {
+        const g = new THREE.Group();
+        const lw = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.22), gullMat); lw.position.x = -0.45;
+        const rw = lw.clone(); rw.position.x = 0.45; g.add(lw, rw); scene.add(g);
+        seagulls.push({ g, lw, rw, ox: (Math.random() - 0.5) * 70, oz: -20 - Math.random() * 80, r: 14 + Math.random() * 14, h: 16 + Math.random() * 9, a: Math.random() * Math.PI * 2 });
+      }
+      for (let i = 0; i < 3; i++) {
+        const l = createLoon();
+        scene.add(l);
+        loons.push({ m: l, oz: -35 - i * 45, a: Math.random() * Math.PI * 2, r: 4.5 + i * 1.4 });
+      }
+      for (let i = 0; i < 3; i++) {
+        const fm = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.65, 6), new THREE.MeshStandardMaterial({ color: 0x87b8b3, metalness: 0.4 }));
+        fm.rotation.z = Math.PI / 2; fm.visible = false; scene.add(fm);
+        leapingFish.push({ m: fm, t: -1 - i * 2.4, x: 0, z: 0 });
+      }
+
+      function registerCampZone(chunkIdx, side) {
+        if (campZones.some((c) => c.chunkIdx === chunkIdx)) return;
+        const wz = chunkIdx === 0 ? -18 : -chunkIdx * CHUNK_LEN - CHUNK_LEN * 0.5;
+        const cx = getRiverCenterX(wz);
+        const hw = getDist(wz) >= 1620 ? 28 : getRiverHalfWidth(wz);
+        const shoreX = cx + side * hw;
+        campZones.push({
+          chunkIdx, cx: shoreX + side * 8.5, cz: wz, rx: 9.0, rz: 10.0, side, shoreX, wz
+        });
+      }
+
+      function buildChunk(chunkIdx) {
+        const zStart = -chunkIdx * CHUNK_LEN;
+        const zEnd = zStart - CHUNK_LEN;
+        const zMid = (zStart + zEnd) * 0.5;
+        const dist = getDist(zMid);
+        const biome = getBiomeAt(dist);
+
+        const hasCamp = (chunkIdx === 0 || chunkIdx % 5 === 0 || (dist >= 1660 && chunkIdx % 6 === 0));
+        if (hasCamp) {
+          const side = chunkIdx === 0 ? 1 : ((chunkIdx % 10 === 0) ? -1 : 1);
+          registerCampZone(chunkIdx, side);
+        }
+
+        const cx = getRiverCenterX(zMid);
+        const group = new THREE.Group();
+
+        if (dist < 1780) {
+          const wX = 140;
+          const tGeo = new THREE.PlaneGeometry(wX * 2, CHUNK_LEN + 2, 34, 14);
+          tGeo.rotateX(-Math.PI / 2);
+          const pos = tGeo.attributes.position.array;
+          const colors = new Float32Array(pos.length);
+          const col = new THREE.Color();
+
+          for (let i = 0; i < pos.length; i += 3) {
+            const wx = cx + pos[i];
+            const wz = zMid + pos[i + 2];
+            const wy = getTerrainHeight(wx, wz);
+            pos[i] = wx; pos[i + 1] = wy; pos[i + 2] = wz;
+            if (wy < 0.35) col.setHex(0xd4bc8e);
+            else if (wy < 7.5) col.setHex(biome.id === 'gorge' ? 0x427844 : 0x498249);
+            else if (wy < 18) col.setHex(0x6e7366);
+            else col.setHex(0xcdd2cf);
+            colors[i] = col.r; colors[i + 1] = col.g; colors[i + 2] = col.b;
+          }
+          tGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+          tGeo.computeVertexNormals();
+          const tMesh = new THREE.Mesh(tGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }));
+          tMesh.receiveShadow = true;
+          group.add(tMesh);
+        }
+
+        const treeCount = biome.id === 'ocean' ? 0 : 16;
+        for (let i = 0; i < treeCount; i++) {
+          const side = hash1(chunkIdx * 31 + i) > 0.5 ? 1 : -1;
+          const wz = zStart - hash1(chunkIdx * 17 + i * 3) * CHUNK_LEN;
+          const lCx = getRiverCenterX(wz);
+          const lHw = getRiverHalfWidth(wz);
+          const wx = lCx + side * (lHw + 10 + hash1(chunkIdx * 11 + i * 7) * 38);
+          const wy = getTerrainHeight(wx, wz);
+          if (wy < 0.8) continue;
+          if (campZones.some((cz) => Math.abs(wx - cz.cx) < cz.rx + 2 && Math.abs(wz - cz.cz) < cz.rz + 2)) continue;
+          const tree = (biome.id === 'gorge' && i % 3 === 0)
+            ? createBirch(0.95 + hash1(i) * 0.4)
+            : createPine(0.9 + hash1(chunkIdx + i) * 0.65);
+          tree.position.set(wx, wy - 0.12, wz);
+          group.add(tree);
+        }
+
+        const obsCount = chunkIdx === 0 ? 0 : (biome.id === 'mountain' ? 3 : (biome.id === 'gorge' ? 2 : 1));
+        for (let i = 0; i < obsCount; i++) {
+          const wz = zStart - 12 - hash1(chunkIdx * 53 + i * 13) * (CHUNK_LEN - 24);
+          const lCx = getRiverCenterX(wz);
+          const lHw = getRiverHalfWidth(wz);
+          const spread = biome.id === 'ocean' ? 95 : Math.max(4, lHw - 6.0);
+          const wx = lCx + (hash1(chunkIdx * 71 + i * 9) * 2 - 1) * spread;
+          if (biome.id === 'ocean') {
+            const h = 10 + hash1(chunkIdx + i) * 14;
+            const st = new THREE.Mesh(new THREE.ConeGeometry(4.5 + i * 1.3, h, 8), matRock);
+            st.position.set(wx, h * 0.35, wz); group.add(st);
+            obstacles.push({ x: wx, z: wz, r: 4.5, chunkIdx });
+          } else {
+            const rad = 1.45 + hash1(chunkIdx + i * 5) * 1.05;
+            const b = new THREE.Mesh(new THREE.SphereGeometry(rad, 9, 7), matRock);
+            b.scale.set(1.22, 0.65, 1.02); b.position.set(wx, 0.2, wz); b.castShadow = true; group.add(b);
+            obstacles.push({ x: wx, z: wz, r: rad + 0.7, chunkIdx });
+          }
+        }
+
+        if (hasCamp) {
+          const cz = campZones.find((c) => c.chunkIdx === chunkIdx);
+          const side = cz.side;
+          const wz = cz.wz;
+          const shoreX = cz.shoreX;
+
+          const riverEndX = shoreX - side * 9.5;
+          const shoreEndX = shoreX + side * 5.5;
+          const dockRect = {
+            minX: Math.min(riverEndX, shoreEndX),
+            maxX: Math.max(riverEndX, shoreEndX),
+            minZ: wz - 2.2, maxZ: wz + 2.2
+          };
+          const campRect = {
+            minX: Math.min(shoreX, shoreX + side * 16.5),
+            maxX: Math.max(shoreX, shoreX + side * 16.5),
+            minZ: wz - 9.5, maxZ: wz + 9.5
+          };
+          const tcX = cz.cx, tcZ = wz;
+          group.add(createConnectedDock(dockRect, riverEndX + side * 0.6));
+
+          const lType = chunkIdx === 0 ? 'campsite' : (biome.id === 'ocean' ? 'lighthouse' : (chunkIdx % 10 === 0 ? 'cabin' : 'campsite'));
+          const lName = chunkIdx === 0 ? 'Headwaters Basecamp'
+            : lType === 'lighthouse' ? `Coastal Lighthouse #${Math.floor(dist / 320)}`
+            : lType === 'cabin' ? `Timberline Cabin #${Math.floor(dist / 320)}`
+            : `Pine Cove Camp #${Math.floor(dist / 320)}`;
+          const colliders = [];
+
+          if (lType === 'lighthouse') {
+            const lh = new THREE.Group();
+            const wM = new THREE.MeshStandardMaterial({ color: 0xf6f0e3 });
+            const rM = new THREE.MeshStandardMaterial({ color: 0xc23e2d });
+            const lhBase = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.8, 9, 12), wM); lhBase.position.set(0, 4.5, 0); lh.add(lhBase);
+            const lhMid = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.15, 4.2, 12), rM); lhMid.position.set(0, 11.1, 0); lh.add(lhMid);
+            const lhTop = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.85, 3.5, 12), wM); lhTop.position.set(0, 14.9, 0); lh.add(lhTop);
+            const gl = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2, 12), new THREE.MeshBasicMaterial({ color: 0xffe8a3 })); gl.position.y = 17.6; lh.add(gl);
+            const rf = new THREE.Mesh(new THREE.ConeGeometry(1.75, 2, 12), rM); rf.position.y = 19.6; lh.add(rf);
+            const beam = new THREE.Group(); beam.position.y = 17.6;
+            const bm = new THREE.MeshBasicMaterial({ color: 0xffe599, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+            const bg = new THREE.ConeGeometry(6.5, 44, 12, 1, true); bg.rotateX(Math.PI / 2); bg.translate(0, 0, 22);
+            const b1 = new THREE.Mesh(bg, bm); const b2 = new THREE.Mesh(bg, bm); b2.rotation.y = Math.PI;
+            beam.add(b1, b2); lh.add(beam); lhBeams.push(beam);
+            const lx = tcX + side * 2.2, lz = tcZ - 3.2;
+            lh.position.set(lx, CAMP_Y, lz); group.add(lh);
+            colliders.push({ type: 'circle', x: lx, z: lz, r: 2.9 });
+          } else if (lType === 'cabin') {
+            const cab = new THREE.Group();
+            const walls = new THREE.Mesh(new THREE.BoxGeometry(7.0, 3.4, 5.2), new THREE.MeshStandardMaterial({ color: 0x7d4c2c }));
+            walls.position.y = 1.7; walls.castShadow = true; cab.add(walls);
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(5.5, 2.6, 4), new THREE.MeshStandardMaterial({ color: 0x3b3532 }));
+            roof.rotation.y = Math.PI / 4; roof.scale.set(1.06, 1, 0.85); roof.position.y = 4.6; cab.add(roof);
+            const bx = tcX + side * 2.6, bz = tcZ - 2.2;
+            cab.position.set(bx, CAMP_Y, bz); group.add(cab);
+            colliders.push({ type: 'box', minX: bx - 3.55, maxX: bx + 3.55, minZ: bz - 2.65, maxZ: bz + 2.65 });
+          } else {
+            const tent = new THREE.Group();
+            const tBody = new THREE.Mesh(new THREE.ConeGeometry(2.5, 2.3, 3), new THREE.MeshStandardMaterial({ color: 0xe8dcc4 }));
+            tBody.scale.set(1, 1, 1.5); tBody.position.y = 1.15; tBody.castShadow = true; tent.add(tBody);
+            const tGlow = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd782 }));
+            tGlow.position.set(-side * 0.5, 0.7, 0.8); tent.add(tGlow);
+            const tx = tcX + side * 2.8, tz = tcZ - 3.8;
+            tent.position.set(tx, CAMP_Y, tz); group.add(tent);
+            colliders.push({ type: 'circle', x: tx, z: tz, r: 2.2 });
+          }
+
+          const fx = tcX - side * 1.4, fz = tcZ + 2.8;
+          const fire = createCampfire(fx, CAMP_Y, fz);
+          group.add(fire.group); fireFlames.push(fire.flame);
+          colliders.push({ type: 'circle', x: fx, z: fz, r: 1.05 });
+
+          // Cozy Fox visiting camp edge
+          if (chunkIdx % 5 === 0) {
+            const fox = createFox();
+            fox.position.set(tcX + side * 4.5, CAMP_Y, tcZ + 6.2);
+            fox.rotation.y = -side * 1.1;
+            group.add(fox);
+          }
+
+          if (chunkIdx === 0) {
+            const table = new THREE.Group();
+            const top = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.14, 1.2), matWood); top.position.y = 0.84; table.add(top);
+            const b1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 0.38), matWood); b1.position.set(0, 0.44, 0.8); table.add(b1);
+            const b2 = b1.clone(); b2.position.z = -0.8; table.add(b2);
+            const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.18, 7), new THREE.MeshStandardMaterial({ color: 0xc93b2e })); mug.position.set(0.5, 0.98, 0.1); table.add(mug);
+            const map = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.02, 0.48), new THREE.MeshStandardMaterial({ color: 0xf0e2c2 })); map.position.set(-0.35, 0.92, 0.05); table.add(map);
+            const tbx = tcX + side * 2.4, tbz = tcZ + 3.8;
+            table.position.set(tbx, CAMP_Y, tbz); group.add(table);
+            colliders.push({ type: 'box', minX: tbx - 1.32, maxX: tbx + 1.32, minZ: tbz - 1.02, maxZ: tbz + 1.02 });
+
+            const woodRack = new THREE.Group();
+            for (let i = 0; i < 6; i++) {
+              const wl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.1, 6), matBark);
+              wl.rotation.z = Math.PI / 2; wl.position.set(0, 0.14 + Math.floor(i / 3) * 0.2, (i % 3 - 1) * 0.22);
+              woodRack.add(wl);
+            }
+            const wrx = tcX - side * 3.8, wrz = tcZ + 5.8;
+            woodRack.position.set(wrx, CAMP_Y, wrz); group.add(woodRack);
+            colliders.push({ type: 'box', minX: wrx - 0.65, maxX: wrx + 0.65, minZ: wrz - 0.45, maxZ: wrz + 0.45 });
+          }
+
+          const sx = tcX - side * 3.2, sz = tcZ - 2.4;
+          const sign = new THREE.Group();
+          const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 6), matDarkWood); sp.position.y = 1.1; sign.add(sp);
+          const sb = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.42, 0.1), matWood); sb.position.set(0, 1.85, 0); sign.add(sb);
+          sign.add(createBeacon(0, 0, 0, 0x8ef0d4));
+          sign.position.set(sx, CAMP_Y, sz); group.add(sign);
+          colliders.push({ type: 'circle', x: sx, z: sz, r: 0.45 });
+
+          const chX = tcX - side * 1.2, chZ = tcZ - 4.6;
+          const chest = new THREE.Group();
+          const cBase = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.56, 0.76), matDarkWood); cBase.position.y = 0.28; chest.add(cBase);
+          const cLid = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.26, 0.78), matWood); cLid.position.set(0, 0.69, -0.05); chest.add(cLid);
+          const cBand = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.8), matBrass); cBand.position.y = 0.56; chest.add(cBand);
+          const chBeacon = createBeacon(0, 0, 0, 0xffd582);
+          chest.add(chBeacon);
+          chest.position.set(chX, CAMP_Y, chZ); group.add(chest);
+          colliders.push({ type: 'box', minX: chX - 0.65, maxX: chX + 0.65, minZ: chZ - 0.46, maxZ: chZ + 0.46 });
+
+          const fCols = [0x7175d6, 0xf2c94c, 0xfaf5e8, 0xd95574];
+          for (let i = 0; i < 12; i++) {
+            const fx2 = tcX + (hash1(chunkIdx * 13 + i * 19) * 12 - 6);
+            const fz2 = tcZ + (hash1(chunkIdx * 17 + i * 23) * 15 - 7.5);
+            if (Math.hypot(fx2 - fx, fz2 - fz) < 2.2) continue;
+            const fl = i % 3 === 0 ? createFern() : createWildflower(fCols[i % fCols.length]);
+            fl.position.set(fx2, CAMP_Y, fz2); group.add(fl);
+          }
+
+          const upg = UPGRADE_LIST[Math.floor((chunkIdx / 5) % UPGRADE_LIST.length)];
+          landingsByChunk.set(chunkIdx, {
+            chunkIdx, name: lName, type: lType, side, dockRect, campRect, colliders,
+            dockSpawn: { x: riverEndX + side * 2.0, z: wz },
+            kayakSpot: { x: riverEndX - side * 2.8, z: wz },
+            firePos: { x: fx, z: fz },
+            signPos: { x: sx, z: sz, text: chunkIdx === 0 ? 'Headwaters → Pine Gorge → Mountain Lake → Atlantic Ocean' : `${lName} — Rest, repair hull & upgrade your kayak!` },
+            chestPos: { x: chX, z: chZ },
+            chestLid: cLid, chestBeacon: chBeacon, chestOpened: false, upgrade: upg
+          });
+        }
+
+        scene.add(group);
+        activeChunks.set(chunkIdx, group);
+      }
+
+      function updateChunks(playerZ) {
+        const curIdx = Math.max(0, Math.floor(-playerZ / CHUNK_LEN));
+        const minIdx = Math.max(0, curIdx - 3);
+        const maxIdx = curIdx + 8;
+        for (let i = minIdx; i <= maxIdx; i++) {
+          if (!activeChunks.has(i)) buildChunk(i);
+        }
+        for (const [idx, grp] of activeChunks.entries()) {
+          if (idx < minIdx || idx > maxIdx) {
+            scene.remove(grp); activeChunks.delete(idx); landingsByChunk.delete(idx);
+            for (let k = obstacles.length - 1; k >= 0; k--) {
+              if (obstacles[k].chunkIdx === idx) obstacles.splice(k, 1);
+            }
+          }
+        }
+      }
+
+      // =====================================================================
+      // 7. KAYAK (4 TIERS + 8 WILD 3D UPGRADES) & ARTICULATED CHARACTERS
+      // =====================================================================
+      const kayakGroup = new THREE.Group();
+      const hullMat = new THREE.MeshStandardMaterial({ color: 0xb83c2a, roughness: 0.42 });
+      const deckMat = new THREE.MeshStandardMaterial({ color: 0xc99357, roughness: 0.68 });
+
+      const bow = new THREE.Mesh(new THREE.ConeGeometry(0.74, 3.8, 10), hullMat);
+      bow.scale.set(1.02, 1, 0.52); bow.rotation.x = -Math.PI / 2; bow.position.set(0, 0.24, -1.0); bow.castShadow = true; kayakGroup.add(bow);
+      const stern = new THREE.Mesh(new THREE.ConeGeometry(0.74, 3.4, 10), hullMat);
+      stern.scale.set(1.02, 1, 0.52); stern.rotation.x = Math.PI / 2; stern.position.set(0, 0.24, 0.8); stern.castShadow = true; kayakGroup.add(stern);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.14, 2.3), deckMat); deck.position.set(0, 0.48, -0.05); kayakGroup.add(deck);
+
+      // 8 Visible Wild 3D Kayak Upgrades
+      const upgMeshes = {};
+      // 1. Brass Bow Lantern
+      const ul = new THREE.Group();
+      const ulPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.65, 6), matBrass); ulPost.position.set(0, 0.74, -1.75); ul.add(ulPost);
+      const ulBulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd77d })); ulBulb.position.set(0, 1.05, -1.75); ul.add(ulBulb);
+      ul.visible = false; kayakGroup.add(ul); upgMeshes.lantern = ul;
+      // 2. Dual Outrigger Pontoons
+      const up = new THREE.Group();
+      [-1.35, 1.35].forEach((sx) => {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.0, 8), hullMat);
+        p.rotation.x = Math.PI / 2; p.position.set(sx, 0.22, -0.1); up.add(p);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(sx), 0.08, 0.12), matDarkWood);
+        arm.position.set(sx * 0.5, 0.45, -0.1); up.add(arm);
+      });
+      up.visible = false; kayakGroup.add(up); upgMeshes.pontoons = up;
+      // 3. Carbon Hydro-Fins
+      const uh = new THREE.Group();
+      [-0.78, 0.78].forEach((sx) => {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.85), new THREE.MeshStandardMaterial({ color: 0x22272e, metalness: 0.5 }));
+        fin.position.set(sx, 0.12, 0.4); uh.add(fin);
+      });
+      uh.visible = false; kayakGroup.add(uh); upgMeshes.hydrofins = uh;
+      // 4. Twin Turbo Paddle Thrusters
+      const ut = new THREE.Group();
+      [-0.55, 0.55].forEach((sx) => {
+        const thr = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.65, 8), new THREE.MeshStandardMaterial({ color: 0x3b444d, metalness: 0.7 }));
+        thr.rotation.x = Math.PI / 2; thr.position.set(sx, 0.42, 1.55); ut.add(thr);
+        const glow = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 6), new THREE.MeshBasicMaterial({ color: 0x5cf2ff }));
+        glow.position.set(sx, 0.42, 1.9); ut.add(glow);
+      });
+      ut.visible = false; kayakGroup.add(ut); upgMeshes.thrusters = ut;
+      // 5. Solar Canopy Awning
+      const uc = new THREE.Group();
+      const topC = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 1.7), new THREE.MeshStandardMaterial({ color: 0x1d3f5c, roughness: 0.3 }));
+      topC.position.set(0, 2.28, -0.05); uc.add(topC);
+      [[-0.65, -0.75], [0.65, -0.75], [-0.65, 0.65], [0.65, 0.65]].forEach(([px, pz]) => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.85, 6), matBrass);
+        pole.position.set(px, 1.35, pz); uc.add(pole);
+      });
+      uc.visible = false; kayakGroup.add(uc); upgMeshes.canopy = uc;
+      // 6. Gaff Hook & Fishing Rack
+      const ur = new THREE.Group();
+      const rp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), matDarkWood);
+      rp.rotation.z = -0.35; rp.position.set(0.55, 1.15, 0.95); ur.add(rp);
+      ur.visible = false; kayakGroup.add(ur); upgMeshes.rack = ur;
+      // 7. Brass Fog Horn
+      const uf = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 8), matBrass);
+      uf.rotation.x = Math.PI / 2; uf.position.set(-0.32, 0.72, -1.15); uf.visible = false; kayakGroup.add(uf); upgMeshes.foghorn = uf;
+      // 8. Lobster Trap Cargo Deck
+      const ud = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.42, 0.58), matWood);
+      ud.position.set(0, 0.7, 1.05); ud.visible = false; kayakGroup.add(ud); upgMeshes.trapdeck = ud;
+
+      const paddleGroup = new THREE.Group(); paddleGroup.position.set(0, 1.08, -0.35);
+      const pShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 2.85, 6), new THREE.MeshStandardMaterial({ color: 0xd9a268 }));
+      pShaft.rotation.z = Math.PI / 2; paddleGroup.add(pShaft);
+      const blMat = new THREE.MeshStandardMaterial({ color: 0x9c5328 });
+      const bL = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.24), blMat); bL.position.x = -1.4;
+      const bR = bL.clone(); bR.position.x = 1.4; paddleGroup.add(bL, bR); kayakGroup.add(paddleGroup);
+      scene.add(kayakGroup);
+
+      // Articulated Character Model (boots strictly anchored at y = 0.0)
+      const explorer = new THREE.Group();
+      const coatMat = new THREE.MeshStandardMaterial({ color: 0x3b593c, roughness: 0.85 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x3b3329, roughness: 0.9 });
+      const hatMat = new THREE.MeshStandardMaterial({ color: 0x6b4728, roughness: 0.9 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2c9ab, roughness: 0.78 });
+      const bootMat = new THREE.MeshStandardMaterial({ color: 0x3d2817, roughness: 0.92 });
+
+      function createLeg(xOff) {
+        const g = new THREE.Group(); g.position.set(xOff, 0.78, 0);
+        const l = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.18), pantsMat); l.position.y = -0.31; g.add(l);
+        const bt = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.28), bootMat); bt.position.set(0, -0.7, -0.05); g.add(bt);
+        return g;
+      }
+      const legL = createLeg(-0.14); const legR = createLeg(0.14); explorer.add(legL, legR);
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.66, 0.32), coatMat); torso.position.y = 1.11; torso.castShadow = true; explorer.add(torso);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.34), bootMat); belt.position.y = 0.82; explorer.add(belt);
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.46, 0.22), new THREE.MeshStandardMaterial({ color: 0x9c7f52 })); pack.position.set(0, 1.14, 0.24); explorer.add(pack);
+      const bedroll = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.46, 8), new THREE.MeshStandardMaterial({ color: 0xc94a38 })); bedroll.rotation.z = Math.PI / 2; bedroll.position.set(0, 1.42, 0.24); explorer.add(bedroll);
+
+      function createArm(xOff) {
+        const g = new THREE.Group(); g.position.set(xOff, 1.36, 0);
+        const u = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.32, 0.15), coatMat); u.position.y = -0.16; g.add(u);
+        const f = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.28, 0.13), coatMat); f.position.set(0, -0.44, -0.04); g.add(f);
+        const h = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 6), skinMat); h.position.set(0, -0.6, -0.05); g.add(h);
+        return g;
+      }
+      const armL = createArm(-0.34); const armR = createArm(0.34); explorer.add(armL, armR);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.12, 7), skinMat); neck.position.y = 1.48; explorer.add(neck);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), skinMat); head.position.y = 1.66; explorer.add(head);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.025, 5, 5), eyeMat); eyeL.position.set(-0.07, 1.68, -0.2); explorer.add(eyeL);
+      const eyeR = eyeL.clone(); eyeR.position.x = 0.07; explorer.add(eyeR);
+      const hatDome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.62), hatMat); hatDome.position.y = 1.71; explorer.add(hatDome);
+      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.4, 0.04, 12), hatMat); hatBrim.position.y = 1.73; explorer.add(hatBrim);
+
+      // Personal Lantern (L)
+      const personalLight = new THREE.PointLight(0xffcb78, 0, 14);
+      personalLight.position.set(0.35, 1.35, -0.3);
+      explorer.add(personalLight);
+
+      const rodGroup = new THREE.Group(); rodGroup.position.set(0.38, 1.15, -0.2);
+      const rodMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.032, 3.0, 6), new THREE.MeshStandardMaterial({ color: 0x704a2b }));
+      rodMesh.rotation.x = -0.68; rodMesh.position.set(0, 0.9, -0.95); rodGroup.add(rodMesh); rodGroup.visible = false; explorer.add(rodGroup);
+      const bobber = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xe34530 })); bobber.visible = false; scene.add(bobber);
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const fishLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf5efe2 })); fishLine.visible = false; scene.add(fishLine);
+      scene.add(explorer);
+
+      function applyCharacter(c) {
+        coatMat.color.setHex(c.coatColor); pantsMat.color.setHex(c.pantsColor);
+        hatMat.color.setHex(c.hatColor); hullMat.color.setHex(c.kayakColor);
+        hatBrim.visible = (c.hatType === 'ranger' || c.hatType === 'widebrim');
+        document.getElementById('journal-title').textContent = `${c.name}'s Field Journal`;
+      }
+
+      // =====================================================================
+      // 8. STATE, INVENTORY, CONTROLS & INTERACTION
+      // =====================================================================
+      const spawnZ = -18;
+      const state = {
+        started: false,
+        char: CHARACTERS[0],
+        mode: 'kayak',
+        activeLanding: null,
+        kx: getRiverCenterX(spawnZ) + getRiverHalfWidth(spawnZ) - 12.2,
+        kz: spawnZ,
+        kvx: 0, kvz: 0, kYaw: 0,
+        px: 0, pz: 0, pYaw: 0,
+        stamina: 100, exhausted: false,
+        hull: 100,
+        kayakTier: 0,
+        hunger: 100,
+        thirst: 100,
+        lanternOn: false,
+        buffTimer: 0, buffType: null,
+        shake: 0, bumpCooldown: 0,
+        paddlePhase: 0, walkPhase: 0, lastStep: 0, lastStroke: 0,
+        timeIdx: 0, camMode: 0, camYawOffset: 0, camDist: 12, camPitch: 0.34,
+        walkCamYaw: 0,
+        inventory: { trailmix: 1, water: 1, beer: 1, patch: 1 },
+        upgrades: new Set(),
+        landmarks: [],
+        fishLog: {},
+        fishing: { active: false, phase: 'idle', timer: 0, progress: 0.3, bx: 0, bz: 0 }
+      };
+
+      const keys = {};
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (!state.started) return;
+        if (e.code === 'KeyE') {
+          if (closeActiveModal()) return;
+          handleObjectInteract();
+        }
+        if (e.code === 'KeyR') {
+          if (closeActiveModal()) return;
+          handleDockToggle();
+        }
+        if (e.code === 'KeyF' || (e.code === 'Space' && state.fishing.active)) { e.preventDefault(); handleFishing(); }
+        if (e.code === 'KeyB' || e.code === 'KeyI') toggleBag();
+        if (e.code === 'KeyJ') toggleJournal();
+        if (e.code === 'KeyL') toggleLantern();
+        if (e.code === 'KeyT') cycleTime();
+        if (e.code === 'KeyC') cycleCam();
+        if (e.code === 'KeyM') toggleAudio();
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      const bindTouch = (id, code) => {
+        const el = document.getElementById(id); if (!el) return;
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[code] = true; }, { passive: false });
+        el.addEventListener('touchend', () => { keys[code] = false; });
+        el.addEventListener('mousedown', () => { keys[code] = true; });
+        el.addEventListener('mouseup', () => { keys[code] = false; });
+      };
+      bindTouch('touch-up', 'KeyW'); bindTouch('touch-down', 'KeyS');
+      bindTouch('touch-left', 'KeyA'); bindTouch('touch-right', 'KeyD');
+      document.getElementById('touch-r').addEventListener('click', handleDockToggle);
+      document.getElementById('touch-e').addEventListener('click', handleObjectInteract);
+      document.getElementById('touch-f').addEventListener('click', handleFishing);
+
+      let dragging = false, lmx = 0, lmy = 0;
+      canvas.addEventListener('mousedown', (e) => { dragging = true; lmx = e.clientX; lmy = e.clientY; });
+      window.addEventListener('mouseup', () => { dragging = false; });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging || !state.started) return;
+        state.camYawOffset -= (e.clientX - lmx) * 0.005;
+        state.camPitch = Math.max(0.14, Math.min(0.85, state.camPitch + (e.clientY - lmy) * 0.004));
+        lmx = e.clientX; lmy = e.clientY;
+      });
+      canvas.addEventListener('wheel', (e) => { state.camDist = Math.max(6, Math.min(26, state.camDist + e.deltaY * 0.01)); }, { passive: true });
+
+      function showToast(msg) {
+        const el = document.createElement('div');
+        el.className = 'glass-panel rounded-full px-4 py-1.5 text-xs font-semibold text-[#fff7e8] toast-pop whitespace-nowrap';
+        el.textContent = msg;
+        document.getElementById('toast-area').appendChild(el);
+        setTimeout(() => el.remove(), 3600);
+      }
+
+      let noticeTimer = null;
+      function showNotice(icon, title, body, duration = 6500) {
+        const m = document.getElementById('notice-modal');
+        document.getElementById('notice-icon').textContent = icon;
+        document.getElementById('notice-title').textContent = title;
+        document.getElementById('notice-body').textContent = body;
+        m.classList.remove('hidden');
+        if (noticeTimer) clearTimeout(noticeTimer);
+        if (duration > 0) {
+          noticeTimer = setTimeout(() => m.classList.add('hidden'), duration);
+        }
+      }
+      document.getElementById('close-notice').addEventListener('click', () => {
+        if (noticeTimer) clearTimeout(noticeTimer);
+        document.getElementById('notice-modal').classList.add('hidden');
+      });
+
+      function closeActiveModal() {
+        const noticeModal = document.getElementById('notice-modal');
+        if (!noticeModal.classList.contains('hidden')) {
+          if (noticeTimer) clearTimeout(noticeTimer);
+          noticeModal.classList.add('hidden');
+          return true;
+        }
+        const catchModal = document.getElementById('catch-modal');
+        if (!catchModal.classList.contains('hidden')) {
+          catchModal.classList.add('hidden');
+          return true;
+        }
+        const bagModal = document.getElementById('bag-modal');
+        if (!bagModal.classList.contains('hidden')) {
+          bagModal.classList.add('hidden');
+          return true;
+        }
+        const journalModal = document.getElementById('journal-modal');
+        if (!journalModal.classList.contains('hidden')) {
+          journalModal.classList.add('hidden');
+          return true;
+        }
+        return false;
+      }
+
+      function updateBagCount() {
+        document.getElementById('bag-count').textContent = Object.values(state.inventory).reduce((a, b) => a + b, 0);
+      }
+
+      function renderBag() {
+        const grid = document.getElementById('bag-grid');
+        const entries = Object.entries(state.inventory).filter(([, c]) => c > 0);
+        if (entries.length === 0) {
+          grid.innerHTML = `<div class="col-span-2 text-xs italic opacity-70 py-4 text-center">Pack is empty. Open brass supply chests at shore camps!</div>`;
+          return;
+        }
+        grid.innerHTML = entries.map(([id, count]) => {
+          const item = ITEM_DEFS[id];
+          return `
+            <button data-item="${id}" class="flex items-start gap-3 text-left rounded-2xl p-3 bg-white/60 hover:bg-white border border-[#6e4a2a]/20 transition cursor-pointer">
+              <span class="text-2xl">${item.icon}</span>
+              <div class="flex-1">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-xs text-[#192b22]">${item.name}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#192b22]/10 text-[#192b22]">×${count}</span>
+                </div>
+                <div class="text-[10px] text-[#544636] mt-0.5">${item.desc}</div>
+              </div>
+            </button>`;
+        }).join('');
+        grid.querySelectorAll('button[data-item]').forEach((btn) => {
+          btn.addEventListener('click', () => useItem(btn.getAttribute('data-item')));
+        });
+      }
+
+      function useItem(id) {
+        if (!state.inventory[id] || state.inventory[id] <= 0) return;
+        const item = ITEM_DEFS[id];
+        const tierMax = KAYAK_TIERS[state.kayakTier].maxHull;
+        state.inventory[id] -= 1;
+        state.hunger = Math.min(100, state.hunger + item.hunger);
+        state.thirst = Math.min(100, state.thirst + item.thirst);
+        state.stamina = Math.min(100, state.stamina + item.stamina);
+        state.hull = Math.min(tierMax, state.hull + item.hull);
+        if (item.stamina > 0) state.exhausted = false;
+        if (item.buff) { state.buffType = item.buff; state.buffTimer = 28; }
+        sound.chime([523.25, 659.25]);
+        showToast(id === 'beer' ? 'Cracked a cold Maine Craft Beer — feeling cozy!' : `Used ${item.name}!`);
+        updateBagCount(); renderBag();
+      }
+
+      function toggleBag() {
+        const m = document.getElementById('bag-modal');
+        if (m.classList.contains('hidden')) { renderBag(); m.classList.remove('hidden'); } else m.classList.add('hidden');
+      }
+
+      function toggleLantern() {
+        state.lanternOn = !state.lanternOn;
+        personalLight.intensity = state.lanternOn ? 2.2 : 0;
+        showToast(state.lanternOn ? 'Personal lantern lit' : 'Personal lantern dimmed');
+      }
+
+      function applyTime(idx) {
+        const t = TIME_MODES[idx];
+        scene.background.setHex(t.fog);
+        scene.fog.color.setHex(t.fog); scene.fog.density = t.fogD;
+        skyMat.uniforms.topColor.value.setHex(t.skyTop);
+        skyMat.uniforms.midColor.value.setHex(t.skyMid);
+        skyMat.uniforms.botColor.value.setHex(t.skyBot);
+        sunLight.color.setHex(t.sun); sunLight.intensity = t.sunI;
+        hemiLight.color.setHex(t.hemiS); hemiLight.groundColor.setHex(t.hemiG); hemiLight.intensity = t.hemiI;
+        waterMat.color.setHex(t.water);
+        document.getElementById('time-icon').textContent = t.icon;
+      }
+
+      function cycleTime() { state.timeIdx = (state.timeIdx + 1) % TIME_MODES.length; applyTime(state.timeIdx); }
+      function cycleCam() { state.camMode = (state.camMode + 1) % 3; document.getElementById('cam-label').textContent = ['Follow', 'Scenic', 'Bow'][state.camMode]; }
+      function toggleAudio() { sound.init(); document.getElementById('audio-icon').textContent = sound.toggleMute() ? '🔇' : '🔊'; }
+
+      function toggleJournal() {
+        const m = document.getElementById('journal-modal');
+        if (m.classList.contains('hidden')) {
+          const d = Math.round(getDist(state.kz));
+          document.getElementById('journal-stats').textContent = `Distance: ${d >= 1000 ? (d / 1000).toFixed(2) + ' km' : d + ' m'}`;
+          document.getElementById('journal-tiers').innerHTML = KAYAK_TIERS.map((t) => {
+            const ok = state.kayakTier >= t.id;
+            return `<div class="rounded-xl p-2 border ${ok ? 'border-[#2d694c]/40 bg-[#2d694c]/15 font-bold' : 'border-black/10 opacity-50'}">${ok ? '✅' : '🔒'} ${t.name}</div>`;
+          }).join('');
+          document.getElementById('journal-upgrades').innerHTML = UPGRADE_LIST.map((u) => {
+            const ok = state.upgrades.has(u.id);
+            return `<div class="rounded-xl p-2 border ${ok ? 'border-[#2d694c]/40 bg-[#2d694c]/15 font-bold' : 'border-black/10 opacity-50'}">${ok ? u.icon : '🔒'} ${u.name}</div>`;
+          }).join('');
+          document.getElementById('journal-landmarks').innerHTML = state.landmarks.length === 0
+            ? `<div class="italic opacity-65">No camps visited yet. Moor with R!</div>`
+            : state.landmarks.map((n) => `<div class="rounded-lg bg-black/5 px-3 py-1.5 font-semibold">✅ ${n}</div>`).join('');
+          const entries = Object.entries(state.fishLog);
+          document.getElementById('journal-fish').innerHTML = entries.length === 0
+            ? `<div class="italic opacity-65">No fish caught yet. Press F near water!</div>`
+            : entries.map(([n, info]) => `<div class="flex justify-between rounded-lg bg-black/5 px-3 py-1.5"><span>${info.icon} ${n} (${info.count})</span><span class="font-bold text-[#9c4c20]">Best: ${info.best.toFixed(1)} lbs</span></div>`).join('');
+          m.classList.remove('hidden');
+        } else m.classList.add('hidden');
+      }
+
+      function spawnRipple(x, z, scale = 0.5) {
+        const m = new THREE.Mesh(
+          new THREE.RingGeometry(0.35, 0.52, 16),
+          new THREE.MeshBasicMaterial({ color: 0xf0fbf9, transparent: true, opacity: 0.42, depthWrite: false })
+        );
+        m.rotation.x = -Math.PI / 2; m.position.set(x, 0.14, z); m.scale.set(scale, scale, 1);
+        scene.add(m); waterRipples.push({ mesh: m, life: 1.0 });
+      }
+
+      function cancelFishing() {
+        state.fishing.active = false; state.fishing.phase = 'idle';
+        rodGroup.visible = false; bobber.visible = false; fishLine.visible = false;
+        document.getElementById('fishing-hud').classList.add('hidden');
+      }
+
+      function handleFishing() {
+        sound.init();
+        const f = state.fishing;
+        const hud = document.getElementById('fishing-hud');
+        const st = document.getElementById('fishing-status');
+        const rw = document.getElementById('reel-wrap');
+        if (!f.active) {
+          const ox = state.mode === 'kayak' ? state.kx : state.px;
+          const oz = state.mode === 'kayak' ? state.kz : state.pz;
+          const yaw = state.mode === 'kayak' ? state.kYaw : state.pYaw;
+          f.bx = ox - Math.sin(yaw) * 9.0; f.bz = oz - Math.cos(yaw) * 9.0;
+          f.active = true; f.phase = 'waiting';
+          f.timer = (2.5 + Math.random() * 2.6) / state.char.biteMult; f.progress = 0.3;
+          rodGroup.visible = true; bobber.visible = true; fishLine.visible = true;
+          bobber.position.set(f.bx, 0.14, f.bz);
+          hud.classList.remove('hidden'); rw.classList.add('hidden');
+          st.textContent = 'Cast out... waiting for a bite (F to cancel)';
+          sound.splash(0.09); spawnRipple(f.bx, f.bz, 1.0);
+        } else if (f.phase === 'waiting') cancelFishing();
+        else if (f.phase === 'bite') {
+          f.phase = 'reeling'; rw.classList.remove('hidden');
+          st.textContent = 'HOOKED! Tap SPACE or F to reel in!'; sound.tick();
+        } else if (f.phase === 'reeling') {
+          f.progress = Math.min(1, f.progress + 0.17);
+          document.getElementById('reel-bar').style.width = `${Math.round(f.progress * 100)}%`;
+          sound.tick();
+          if (f.progress >= 1) {
+            const pick = FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
+            const w = pick.min + Math.random() * (pick.max - pick.min);
+            if (!state.fishLog[pick.name]) state.fishLog[pick.name] = { count: 0, best: 0, icon: pick.icon };
+            state.fishLog[pick.name].count += 1;
+            state.fishLog[pick.name].best = Math.max(state.fishLog[pick.name].best, w);
+            cancelFishing();
+            sound.chime([523.25, 659.25, 783.99, 1046.5]);
+            document.getElementById('catch-icon').textContent = pick.icon;
+            document.getElementById('catch-rarity').textContent = pick.rarity;
+            document.getElementById('catch-name').textContent = pick.name;
+            document.getElementById('catch-weight').textContent = `${w.toFixed(1)} lbs`;
+            document.getElementById('catch-desc').textContent = pick.desc;
+            document.getElementById('catch-modal').classList.remove('hidden');
+          }
+        }
+      }
+
+      function getDockAction() {
+        if (state.mode === 'kayak') {
+          for (const l of landingsByChunk.values()) {
+            if (Math.hypot(state.kx - l.kayakSpot.x, state.kz - l.kayakSpot.z) < 9.2) {
+              return { type: 'dock', landing: l, label: `Moor at Dock (${l.name})` };
+            }
+          }
+          return null;
+        }
+        const l = state.activeLanding;
+        if (l && Math.hypot(state.px - l.dockSpawn.x, state.pz - l.dockSpawn.z) < 5.4) {
+          return { type: 'board', label: 'Board Kayak' };
+        }
+        return null;
+      }
+
+      function getObjectAction() {
+        if (state.mode !== 'onfoot' || !state.activeLanding) return null;
+        const l = state.activeLanding;
+        if (!l.chestOpened && Math.hypot(state.px - l.chestPos.x, state.pz - l.chestPos.z) < 4.2) {
+          return { type: 'chest', landing: l, label: `Open Supply Chest` };
+        }
+        if (Math.hypot(state.px - l.firePos.x, state.pz - l.firePos.z) < 4.2) {
+          return { type: 'fire', label: 'Warm at Campfire (+Stamina)' };
+        }
+        if (l.signPos && Math.hypot(state.px - l.signPos.x, state.pz - l.signPos.z) < 4.2) {
+          return { type: 'sign', text: l.signPos.text, label: 'Read Trailhead Sign' };
+        }
+        if (l.type === 'lighthouse') return { type: 'bell', label: 'Ring Fog Bell' };
+        return null;
+      }
+
+      function handleDockToggle() {
+        sound.init();
+        const act = getDockAction(); if (!act) return;
+        cancelFishing();
+        if (act.type === 'dock') {
+          const l = act.landing;
+          state.mode = 'onfoot'; state.activeLanding = l;
+          state.px = l.dockSpawn.x; state.pz = l.dockSpawn.z;
+          state.kx = l.kayakSpot.x; state.kz = l.kayakSpot.z;
+          // Auto-face straight away from the kayak toward the camp/shore!
+          state.pYaw = l.side === 1 ? -Math.PI / 2 : Math.PI / 2;
+          state.walkCamYaw = state.pYaw;
+          state.kvx = 0; state.kvz = 0; state.camYawOffset = 0;
+          if (!state.landmarks.includes(l.name)) state.landmarks.push(l.name);
+          document.getElementById('mode-icon').textContent = '🥾';
+          document.getElementById('mode-text').textContent = 'ON FOOT';
+          showToast(`Moored at ${l.name} — Press E at glowing beacons!`);
+          sound.footstep();
+        } else {
+          state.mode = 'kayak'; state.activeLanding = null; state.camYawOffset = 0;
+          document.getElementById('mode-icon').textContent = '🛶';
+          document.getElementById('mode-text').textContent = 'KAYAKING';
+          sound.splash(0.08);
+        }
+      }
+
+      function handleObjectInteract() {
+        sound.init();
+        const act = getObjectAction(); if (!act) return;
+        cancelFishing();
+        if (act.type === 'chest') {
+          const l = act.landing;
+          l.chestOpened = true; l.chestLid.rotation.x = -0.9; l.chestLid.position.z = 0.25;
+          if (l.chestBeacon) l.chestBeacon.visible = false;
+          const pool = ['muffin', 'stew', 'coffee', 'beer', 'maple', 'patch'];
+          const pick1 = pool[Math.floor(Math.random() * pool.length)];
+          const pick2 = pool[Math.floor(Math.random() * pool.length)];
+          state.inventory[pick1] = (state.inventory[pick1] || 0) + 1;
+          state.inventory[pick2] = (state.inventory[pick2] || 0) + 1;
+          updateBagCount();
+
+          // Upgrade Kayak Tier if available
+          let tierMsg = '';
+          if (state.kayakTier < KAYAK_TIERS.length - 1) {
+            state.kayakTier += 1;
+            const nt = KAYAK_TIERS[state.kayakTier];
+            kayakGroup.scale.set(nt.scaleX, 1, nt.scaleZ);
+            state.hull = nt.maxHull;
+            document.getElementById('kayak-tier-name').textContent = nt.name;
+            tierMsg = ` + Upgraded Hull to ${nt.name}!`;
+          }
+
+          // Unlock visible 3D kayak upgrade
+          const uid = l.upgrade.id;
+          state.upgrades.add(uid);
+          if (upgMeshes[uid]) upgMeshes[uid].visible = true;
+
+          sound.chime([523.25, 659.25, 783.99, 1046.5]);
+          showNotice(
+            '🧰',
+            'Supply Chest Opened!',
+            `Collected ${ITEM_DEFS[pick1].name} & ${ITEM_DEFS[pick2].name} • Installed ${l.upgrade.name}${tierMsg}`,
+            7000
+          );
+        } else if (act.type === 'fire') {
+          state.stamina = 100; state.exhausted = false;
+          sound.chime([392, 493.88, 587.33]);
+          showNotice('🔥', 'Campfire Rest', 'You warmed your hands by the cedar fire. Stamina is fully restored!', 4000);
+        } else if (act.type === 'sign') {
+          sound.chime([440, 554.37]);
+          showNotice('🪧', 'Trailhead Sign', act.text, 0);
+        } else if (act.type === 'bell') {
+          sound.bell();
+          showNotice('🔔', 'Fog Bell', 'The deep brass tone echoes out across the Atlantic swells...', 4500);
+        }
+      }
+
+      const charGrid = document.getElementById('char-grid');
+      CHARACTERS.forEach((c, i) => {
+        const b = document.createElement('button');
+        b.className = `char-card rounded-2xl p-4 text-left ${i === 0 ? 'selected' : ''}`;
+        b.innerHTML = `
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-display text-lg font-bold text-[#fff8ec]">${c.name}</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#e8aa4f]">${c.role}</span>
+          </div>
+          <p class="text-[11px] text-[#d5c8b0] leading-snug mb-2">${c.bio}</p>
+          <div class="text-[10px] font-semibold text-[#8ef0d4]">✦ ${c.perk}</div>`;
+        b.addEventListener('click', () => {
+          document.querySelectorAll('.char-card').forEach((el) => el.classList.remove('selected'));
+          b.classList.add('selected'); state.char = c; applyCharacter(c);
+        });
+        charGrid.appendChild(b);
+      });
+      applyCharacter(CHARACTERS[0]);
+      updateBagCount();
+      updateChunks(state.kz);
+
+      document.getElementById('start-btn').addEventListener('click', () => {
+        sound.init(); state.started = true;
+        document.getElementById('title-screen').classList.add('hidden');
+        document.getElementById('hud').classList.remove('hidden');
+        applyTime(state.timeIdx);
+        showToast('Headwaters Basecamp dock is right beside you — Press R to moor!');
+      });
+      document.getElementById('btn-bag').addEventListener('click', toggleBag);
+      document.getElementById('close-bag').addEventListener('click', toggleBag);
+      document.getElementById('btn-journal').addEventListener('click', toggleJournal);
+      document.getElementById('close-journal').addEventListener('click', toggleJournal);
+      document.getElementById('btn-lantern').addEventListener('click', toggleLantern);
+      document.getElementById('btn-time').addEventListener('click', cycleTime);
+      document.getElementById('btn-cam').addEventListener('click', cycleCam);
+      document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+      document.getElementById('close-catch').addEventListener('click', () => document.getElementById('catch-modal').classList.add('hidden'));
+
+      // =====================================================================
+      // 9. MAIN ANIMATION LOOP
+      // =====================================================================
+      const clock = new THREE.Clock();
+      let elapsed = 0;
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        elapsed += dt;
+
+        const focusX = state.mode === 'kayak' ? state.kx : state.px;
+        const focusZ = state.mode === 'kayak' ? state.kz : state.pz;
+
+        waterMesh.position.set(focusX, 0.0, focusZ);
+        const wp = waterGeo.attributes.position.array;
+        for (let i = 0; i < wp.length; i += 3) {
+          wp[i + 1] = Math.sin((waterBase[i] + focusX) * 0.065 + elapsed * 1.1) * 0.13 +
+                      Math.cos((waterBase[i + 2] + focusZ) * 0.06 + elapsed * 0.9) * 0.11;
+        }
+        waterGeo.attributes.position.needsUpdate = true;
+
+        for (const fl of fireFlames) fl.scale.y = 0.85 + Math.sin(elapsed * 9) * 0.2;
+        for (const bm of lhBeams) bm.rotation.y += dt * 0.45;
+        for (const bc of beacons) {
+          if (!bc.g.visible) continue;
+          bc.diamond.position.y = 1.9 + Math.sin(elapsed * 3.0 + bc.phase) * 0.22;
+          bc.diamond.rotation.y += dt * 1.8;
+          const rs = 0.92 + Math.sin(elapsed * 2.5 + bc.phase) * 0.16;
+          bc.ring.scale.set(rs, rs, 1);
+        }
+        for (const g of seagulls) {
+          g.a += dt * 0.42;
+          g.g.position.set(focusX + g.ox + Math.cos(g.a) * g.r, g.h + Math.sin(elapsed + g.a) * 0.6, focusZ + g.oz + Math.sin(g.a) * g.r);
+          g.g.rotation.y = -g.a;
+          const flap = Math.sin(elapsed * 4.5 + g.a) * 0.35;
+          g.lw.rotation.z = flap; g.rw.rotation.z = -flap;
+        }
+        for (const ln of loons) {
+          ln.a += dt * 0.35;
+          const lz = focusZ + ln.oz;
+          const lx = getRiverCenterX(lz) + Math.cos(ln.a) * ln.r;
+          ln.m.position.set(lx, 0.06 + Math.sin(elapsed * 2.2 + ln.a) * 0.04, lz + Math.sin(ln.a) * ln.r * 0.6);
+          ln.m.rotation.y = -ln.a + Math.PI / 2;
+        }
+        for (const lf of leapingFish) {
+          lf.t += dt;
+          if (lf.t > 5.0) {
+            lf.t = 0; lf.z = focusZ - 14 - Math.random() * 24;
+            lf.x = getRiverCenterX(lf.z) + (Math.random() - 0.5) * 14;
+            spawnRipple(lf.x, lf.z, 0.7);
+          }
+          if (lf.t >= 0 && lf.t <= 0.85) {
+            const p = lf.t / 0.85;
+            lf.m.visible = true;
+            lf.m.position.set(lf.x + (p - 0.5) * 2.2, Math.sin(p * Math.PI) * 1.9, lf.z);
+            lf.m.rotation.z = (0.5 - p) * 1.6;
+          } else lf.m.visible = false;
+        }
+        for (let i = waterRipples.length - 1; i >= 0; i--) {
+          const rp = waterRipples[i];
+          rp.life -= dt * 0.7; rp.mesh.scale.addScalar(dt * 1.35);
+          rp.mesh.material.opacity = Math.max(0, rp.life * 0.4);
+          if (rp.life <= 0) { scene.remove(rp.mesh); waterRipples.splice(i, 1); }
+        }
+
+        if (!state.started) {
+          kayakGroup.position.set(state.kx, 0.14 + Math.sin(elapsed * 1.8) * 0.05, state.kz);
+          explorer.position.set(state.kx, 0.02 + Math.sin(elapsed * 1.8) * 0.05, state.kz);
+          legL.visible = legR.visible = false;
+          armL.rotation.x = 0.85; armR.rotation.x = 0.85;
+          camera.position.set(state.kx - 9 + Math.sin(elapsed * 0.2) * 5, 9.0, state.kz + 18);
+          camera.lookAt(state.kx + 8, 2.0, state.kz - 3);
+        } else {
+          const dist = getDist(state.kz);
+          const biome = getBiomeAt(dist);
+          const tier = KAYAK_TIERS[state.kayakTier];
+          updateChunks(state.kz);
+
+          state.hunger = Math.max(0, state.hunger - dt * 0.24);
+          state.thirst = Math.max(0, state.thirst - dt * 0.32);
+          if (state.bumpCooldown > 0) state.bumpCooldown -= dt;
+          if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 2.5);
+          if (state.buffTimer > 0) {
+            state.buffTimer -= dt;
+            const bp = document.getElementById('buff-pill');
+            bp.classList.remove('hidden');
+            bp.textContent = `✦ ${state.buffType.toUpperCase()} BUFF (${Math.ceil(state.buffTimer)}s)`;
+          } else {
+            state.buffType = null;
+            document.getElementById('buff-pill').classList.add('hidden');
+          }
+
+          const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+          const turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+          const wantsSprint = !!(keys.ShiftLeft || keys.ShiftRight);
+          const buffRegen = (state.buffType === 'regen' || state.buffType === 'cozy') ? 1.5 : 1.0;
+          const buffSpeed = state.buffType === 'sprint' ? 1.25 : 1.0;
+
+          if (state.mode === 'kayak') {
+            legL.visible = legR.visible = false;
+            paddleGroup.visible = !state.fishing.active;
+            const isPaddling = !state.fishing.active && fwd !== 0;
+            const sprinting = isPaddling && wantsSprint && !state.exhausted;
+
+            if (isPaddling && !state.exhausted) {
+              state.stamina = Math.max(0, state.stamina - (sprinting ? 19 : 4.6) * dt);
+              if (state.stamina <= 0.5) {
+                state.exhausted = true;
+                showToast('Arms tired — drifting to recover stamina (or sip coffee/water!).');
+              }
+            } else {
+              state.stamina = Math.min(100, state.stamina + 15 * state.char.stamRegenMult * buffRegen * dt);
+              if (state.exhausted && state.stamina >= 22) state.exhausted = false;
+            }
+
+            if (!state.fishing.active) {
+              state.kYaw += turn * 1.55 * dt;
+              const spdFactor = (state.exhausted ? 0.35 : (sprinting ? 1.55 : 1.0)) * buffSpeed * tier.speedMult;
+              const thrust = (fwd > 0 ? 9.4 : fwd < 0 ? -4.2 : 0) * state.char.paddleMult * spdFactor;
+              state.kvx += (-Math.sin(state.kYaw)) * thrust * dt;
+              state.kvz += (-Math.cos(state.kYaw)) * thrust * dt;
+            }
+            state.kvz -= biome.current * dt;
+            state.kvx *= Math.pow(0.28, dt); state.kvz *= Math.pow(0.28, dt);
+            state.kx += state.kvx * dt; state.kz += state.kvz * dt;
+
+            if (dist < 1680) {
+              const cx = getRiverCenterX(state.kz);
+              const maxOff = getRiverHalfWidth(state.kz) - 2.6;
+              if (state.kx > cx + maxOff) { state.kx = cx + maxOff; state.kvx = Math.min(0, state.kvx); }
+              if (state.kx < cx - maxOff) { state.kx = cx - maxOff; state.kvx = Math.max(0, state.kvx); }
+            }
+
+            for (const o of obstacles) {
+              const dx = state.kx - o.x, dz = state.kz - o.z;
+              const d = Math.hypot(dx, dz);
+              if (d < o.r && d > 0.001) {
+                state.kx = o.x + (dx / d) * o.r;
+                state.kz = o.z + (dz / d) * o.r;
+                state.kvx *= -0.4; state.kvz *= -0.4;
+                if (state.bumpCooldown <= 0) {
+                  state.bumpCooldown = 0.7;
+                  state.hull = Math.max(0, state.hull - 11);
+                  state.shake = 0.55;
+                  sound.bump();
+                  if (state.hull <= 0) {
+                    state.hull = Math.round(tier.maxHull * 0.25);
+                    showToast('Emergency Drift Patch! Use a Cedar Patch Kit from your Pack (B).');
+                  } else {
+                    showToast(`Scraped a river boulder! Hull: ${Math.round((state.hull / tier.maxHull) * 100)}%`);
+                  }
+                }
+              }
+            }
+
+            if (isPaddling && !state.exhausted) {
+              state.paddlePhase += dt * (sprinting ? 7.5 : 4.6);
+              paddleGroup.rotation.z = Math.sin(state.paddlePhase) * 0.36;
+              paddleGroup.rotation.y = Math.cos(state.paddlePhase) * 0.3;
+              armL.rotation.x = 0.9 + Math.sin(state.paddlePhase) * 0.3;
+              armR.rotation.x = 0.9 - Math.sin(state.paddlePhase) * 0.3;
+              if (Math.sign(Math.sin(state.paddlePhase)) !== state.lastStroke) {
+                state.lastStroke = Math.sign(Math.sin(state.paddlePhase));
+                sound.splash(sprinting ? 0.12 : 0.07);
+                spawnRipple(state.kx, state.kz, sprinting ? 0.78 : 0.45);
+              }
+            } else { armL.rotation.x = 0.85; armR.rotation.x = 0.85; }
+
+            const bob = Math.sin(elapsed * 2.0) * 0.05;
+            kayakGroup.position.set(state.kx, 0.14 + bob, state.kz);
+            kayakGroup.rotation.y = state.kYaw;
+            kayakGroup.rotation.z = -turn * 0.05 + Math.sin(elapsed * 1.4) * 0.02;
+            explorer.position.set(state.kx, 0.02 + bob, state.kz);
+            explorer.rotation.y = state.kYaw;
+          } else {
+            legL.visible = legR.visible = true;
+            paddleGroup.visible = false;
+            const moveInputX = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+            const moveInputZ = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+            const hasMove = (moveInputX !== 0 || moveInputZ !== 0) && !state.fishing.active;
+            const sprinting = hasMove && wantsSprint && !state.exhausted;
+
+            if (sprinting) {
+              state.stamina = Math.max(0, state.stamina - 14 * dt);
+              if (state.stamina <= 0.5) state.exhausted = true;
+            } else {
+              state.stamina = Math.min(100, state.stamina + 20 * state.char.stamRegenMult * buffRegen * dt);
+              if (state.exhausted && state.stamina >= 22) state.exhausted = false;
+            }
+
+            if (hasMove) {
+              // Move relative to the stable camera yaw so the character never spins with the camera!
+              const camAngle = state.walkCamYaw + state.camYawOffset;
+              const wx = (-Math.sin(camAngle)) * moveInputZ + Math.cos(camAngle) * moveInputX;
+              const wz = (-Math.cos(camAngle)) * moveInputZ - Math.sin(camAngle) * moveInputX;
+              const len = Math.hypot(wx, wz) || 1;
+              const dx = wx / len, dz = wz / len;
+
+              // Smoothly rotate explorer to face movement direction
+              const targetYaw = Math.atan2(-dx, -dz);
+              let yawDiff = targetYaw - state.pYaw;
+              while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+              while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+              state.pYaw += yawDiff * Math.min(1, dt * 14);
+
+              const targetSpd = sprinting ? 7.2 : 4.8;
+              state.walkSpeed = (state.walkSpeed || 0) + (targetSpd - (state.walkSpeed || 0)) * Math.min(1, dt * 12);
+              let nx = state.px + dx * state.walkSpeed * dt;
+              let nz = state.pz + dz * state.walkSpeed * dt;
+              const colRes = resolveCampCollision(nx, nz, state.activeLanding);
+              nx = colRes.x; nz = colRes.z;
+              if (isInsideLanding(nx, nz, state.activeLanding)) { state.px = nx; state.pz = nz; }
+              else if (isInsideLanding(nx, state.pz, state.activeLanding)) state.px = nx;
+              else if (isInsideLanding(state.px, nz, state.activeLanding)) state.pz = nz;
+
+              state.walkPhase += dt * (sprinting ? 12 : 9);
+              const sw = Math.sin(state.walkPhase) * 0.5;
+              legL.rotation.x = sw; legR.rotation.x = -sw;
+              armL.rotation.x = -sw * 0.65; armR.rotation.x = sw * 0.65;
+              if (Math.sign(Math.sin(state.walkPhase)) !== state.lastStep) {
+                state.lastStep = Math.sign(Math.sin(state.walkPhase)); sound.footstep();
+              }
+            } else {
+              state.walkSpeed = (state.walkSpeed || 0) * Math.max(0, 1 - dt * 14);
+              legL.rotation.x *= 0.8; legR.rotation.x *= 0.8;
+              armL.rotation.x *= 0.8; armR.rotation.x *= 0.8;
+            }
+
+            const strideBob = hasMove ? Math.abs(Math.sin(state.walkPhase)) * 0.06 : 0;
+            explorer.position.set(state.px, getExactSurfaceY(state.px, state.pz, state.activeLanding) + strideBob, state.pz);
+            explorer.rotation.y = state.pYaw;
+          }
+
+          document.getElementById('bar-stamina').style.width = `${Math.round(state.stamina)}%`;
+          document.getElementById('bar-hull').style.width = `${Math.round((state.hull / tier.maxHull) * 100)}%`;
+          document.getElementById('bar-hunger').style.width = `${Math.round(state.hunger)}%`;
+          document.getElementById('bar-thirst').style.width = `${Math.round(state.thirst)}%`;
+
+          if (state.fishing.active) {
+            const f = state.fishing;
+            const pArr = lineGeo.attributes.position.array;
+            pArr[0] = explorer.position.x - Math.sin(explorer.rotation.y) * 1.3;
+            pArr[1] = explorer.position.y + 2.35;
+            pArr[2] = explorer.position.z - Math.cos(explorer.rotation.y) * 1.3;
+            pArr[3] = bobber.position.x; pArr[4] = bobber.position.y; pArr[5] = bobber.position.z;
+            lineGeo.attributes.position.needsUpdate = true;
+            if (f.phase === 'waiting') {
+              bobber.position.y = 0.14 + Math.sin(elapsed * 3.2) * 0.05;
+              f.timer -= dt;
+              if (f.timer <= 0) {
+                f.phase = 'bite'; f.timer = 3.2;
+                document.getElementById('fishing-status').textContent = '🐟 BITE! Press SPACE or F!';
+                sound.splash(0.12); spawnRipple(f.bx, f.bz, 1.0);
+              }
+            } else if (f.phase === 'bite') {
+              bobber.position.y = 0.02 + Math.sin(elapsed * 22) * 0.14;
+              f.timer -= dt;
+              if (f.timer <= 0) { cancelFishing(); showToast('The fish slipped away — cast again!'); }
+            } else if (f.phase === 'reeling') {
+              f.progress = Math.max(0.06, f.progress - dt * 0.08);
+              document.getElementById('reel-bar').style.width = `${Math.round(f.progress * 100)}%`;
+            }
+          }
+
+          const target = explorer.position;
+          const baseYaw = (state.mode === 'kayak' ? state.kYaw : state.walkCamYaw) + state.camYawOffset;
+          const shX = (Math.random() - 0.5) * state.shake;
+          const shY = (Math.random() - 0.5) * state.shake;
+          if (state.camMode === 0) {
+            const cx = target.x + Math.sin(baseYaw) * state.camDist * Math.cos(state.camPitch) + shX;
+            const cy = target.y + 2.3 + Math.sin(state.camPitch) * state.camDist + shY;
+            const cz = target.z + Math.cos(baseYaw) * state.camDist * Math.cos(state.camPitch);
+            camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
+            camera.lookAt(target.x, target.y + 1.4, target.z);
+          } else if (state.camMode === 1) {
+            camera.position.lerp(new THREE.Vector3(target.x + Math.sin(baseYaw) * 20, target.y + 12.0, target.z + Math.cos(baseYaw) * 20), dt * 3);
+            camera.lookAt(target.x, target.y + 1.2, target.z);
+          } else {
+            camera.position.set(target.x + shX, target.y + 1.65 + shY, target.z);
+            camera.lookAt(target.x - Math.sin(baseYaw) * 16, target.y + 1.5, target.z - Math.cos(baseYaw) * 16);
+          }
+
+          skyDome.position.copy(target);
+          sunLight.target.position.copy(target);
+          sunLight.position.set(target.x - 85, 72, target.z + 80);
+
+          const dRound = Math.round(dist);
+          document.getElementById('odometer').textContent = dRound >= 1000 ? `${(dRound / 1000).toFixed(2)} km` : `${dRound} m`;
+          document.getElementById('biome-icon').textContent = biome.icon;
+          document.getElementById('biome-name').textContent = biome.name;
+
+          const dAct = getDockAction(); const rAct = getObjectAction();
+          const pE = document.getElementById('prompt-e'); const pR = document.getElementById('prompt-r');
+          if (dAct && !state.fishing.active) { pE.classList.remove('hidden'); document.getElementById('prompt-e-text').textContent = dAct.label; } else pE.classList.add('hidden');
+          if (rAct && !state.fishing.active) { pR.classList.remove('hidden'); document.getElementById('prompt-r-text').textContent = rAct.label; } else pR.classList.add('hidden');
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+      window.onload = () => animate();
+    })();
+  </script>
+</body>
+</html>

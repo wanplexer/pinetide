@@ -1,0 +1,10 @@
+# Private or made on the spot. None of this belongs in the repo.
+*.log
+*.zip
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+*.pem
+*.key

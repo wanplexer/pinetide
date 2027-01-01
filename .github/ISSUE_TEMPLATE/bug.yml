@@ -1,0 +1,14 @@
+name: Bug
+description: Something is broken or looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: A screenshot helps a lot. }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What should have happened }
+  - type: input
+    id: where
+    attributes: { label: Which page and what kind of phone or computer }
