@@ -1,0 +1,32 @@
+# Every merge to main goes to Dreamhost, once the settings in README.md are there.
+name: Upload to Dreamhost
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dreamhost
+  cancel-in-progress: false
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Off until the repo variable SFTP_HOST exists. Only ever from main, so a pull request from a stranger can't use the password.
+    if: vars.SFTP_HOST != '' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: It's whole
+        run: scripts/check.sh
+      - name: Get the upload tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+      - name: Upload
+        env:
+          SFTP_HOST: ${{ vars.SFTP_HOST }}
+          SFTP_USER: ${{ vars.SFTP_USER }}
+          SFTP_DIR: ${{ vars.SFTP_DIR }}
+          SFTP_HOST_KEY: ${{ vars.SFTP_HOST_KEY }}
+          SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+        run: .github/deploy.sh
