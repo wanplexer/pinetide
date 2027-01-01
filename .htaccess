@@ -1,0 +1,32 @@
+Options -Indexes
+DirectoryIndex index.html
+# Bots, the same on every site. It comes from mgmt/standards/bots.txt, so change it there.
+# It turns away the ones that hunt for holes or copy sites. Google, Bing, Apple, link previews and AI assistants aren't on the list.
+ErrorDocument 403 default
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{ENV:REDIRECT_STATUS} ^$
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|nuclei|nmap|zgrab|masscan|wpscan|gobuster|dirbuster|feroxbuster|ffuf|l9explore|l9tcpid|leakix|censys|expanse|internetmeasurement|netsystemsresearch|python-requests|aiohttp|scrapy|libwww-perl|mj12bot|dotbot|blexbot|petalbot|bytespider|semrushbot|ahrefsbot|dataforseobot|serpstatbot|barkrowler) [NC]
+  RewriteRule ^ - [F]
+  # Anybody asking for things these sites have never had.
+  RewriteRule (^|/)(wp-(admin|login|content|includes|json|config)|xmlrpc\.php|phpmyadmin|pma|adminer|cgi-bin|vendor/phpunit|actuator|boaform|owa|autodiscover)([./]|$) - [NC,F]
+</IfModule>
+# End of bots
+RedirectMatch 404 "/\.(?!well-known)"
+<IfModule mod_headers.c>
+  # Only this site's own files. GAME_HASH is filled in by the upload, so the browser runs the game in index.html and nothing anybody slipped in.
+  Header always set Content-Security-Policy "default-src 'none'; script-src 'self' 'sha256-GAME_HASH'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/html "access"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType text/css "access plus 1 day"
+  ExpiresByType application/javascript "access plus 1 month"
+  ExpiresByType text/javascript "access plus 1 month"
+</IfModule>

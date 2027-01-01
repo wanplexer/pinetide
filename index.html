@@ -4,12 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Pine &amp; Tide — Maine River-to-Ocean Kayak Expedition</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="assets/icon.svg" />
+  <script src="assets/three.min.js"></script>
   <style>
+    @font-face { font-family: 'Fraunces'; src: url(assets/fraunces.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: 'Inter'; src: url(assets/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
     :root {
       --glass-bg: rgba(15, 31, 29, 0.82);
       --glass-border: rgba(238, 211, 160, 0.30);
@@ -92,6 +91,8 @@
     }
     .toast-pop { animation: toastAnim 3.6s ease forwards; }
   </style>
+  <!-- Made from the class names in this file. scripts/styles.sh makes it again. -->
+  <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>

@@ -1,13 +1,13 @@
 # How it's put together
 
-Everything is in `index.html`: the page, the styles and the game.
+The page, its look and the whole game are in `index.html`. What it needs is in `assets/`:
 
-It loads three things from other sites, and doesn't work without the first:
-
-| | From |
+| | |
 |---|---|
-| three.js r128, which draws the 3D | cdnjs.cloudflare.com |
-| Tailwind, for the menus | cdn.tailwindcss.com |
-| The Fraunces and Inter fonts | Google Fonts |
+| `three.min.js` | three.js r128, which draws the 3D |
+| `styles.css` | Made from the Tailwind class names in `index.html`, by `scripts/styles.sh` |
+| `fraunces.woff2`, `inter.woff2` | The lettering |
 
 There's no server part, no database and no accounts.
+
+Merging runs `.github/deploy.sh`. It builds the folder, works out the fingerprint of the game's script so the browser will run that and nothing else, uploads it, and looks at the real site.
